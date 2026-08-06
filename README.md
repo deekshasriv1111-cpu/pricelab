@@ -1,5 +1,7 @@
 # PriceLab
 
+**Live demo:** [pricelab-kappa.vercel.app](https://pricelab-kappa.vercel.app) · [worked scenarios](https://pricelab-kappa.vercel.app/scenarios/)
+
 **Live simulator:** [pricelab.vercel.app](https://pricelab.vercel.app) · **Prices and routing from [EvalKit](https://github.com/deekshasriv1111-cpu/evalkit)**
 
 Unit-economics and pricing simulator for LLM-powered features: what a request costs,
