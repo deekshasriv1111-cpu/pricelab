@@ -95,16 +95,361 @@
   ],
   "scenarios": [
     {
-      "id": "essay-feedback-5k",
-      "name": "Essay feedback tool, 5,000 students",
-      "question": "A school district pays per student per month. Does a $4 seat cover a student who submits twelve drafts a month for rubric feedback?",
+      "id": "bank-dispute-deflection",
+      "name": "Card-dispute deflection assistant, mid-size bank",
+      "industry": "Financial services",
+      "question": "The bank pays per conversation the assistant handles instead of an agent. An agent-handled card dispute costs them roughly $6. What should this cost?",
       "assumptions": [
-        "5,000 students averaging 12 submissions a month (60,000 requests).",
-        "Routing sends the 70% of submissions that are routine drafts to Haiku and reserves Sonnet for final submissions \u2014 the quality-bar policy EvalKit's router produces, not a guess.",
-        "70% cache hit rate on the rubric and exemplars, which are identical for every student in a cohort. This is the archetype where caching works.",
-        "CAC of $45 per student is a district sales motion amortised per seat."
+        "250,000 dispute conversations a month at a mid-size retail bank, which is the volume a 120-seat contact centre handles.",
+        "The prompt is large (4,200 tokens) and mostly uncacheable: the disputed transaction, the account state and the customer's dispute history are unique to every conversation. Only the ~800-token policy preamble repeats, which is why the cacheable share is 20% and the hit rate only 30%. This is the archetype where the caching escape hatch is largely unavailable.",
+        "Everything runs on Sonnet with no routing. Reg E dispute guidance is not a place to send 70% of traffic to a cheaper model to save a cent \u2014 the always-best baseline is the correct policy here, not a mistake.",
+        "Priced at $0.35 per conversation handled against a $6 human alternative, so the bank keeps 94% of the saving. Cost-plus pricing at 3x cost would have been $0.054 and would have left roughly 6x the revenue on the table.",
+        "$180K CAC is a realistic enterprise financial-services sales cycle: security review, procurement, and a paid pilot."
       ],
-      "fixed_cost_note": "Application hosting, submission storage, and a part-time on-call rotation. Does not include the engineers who build it.",
+      "fixed_cost_note": "PII redaction, immutable conversation logging for examiner review, and the human-escalation console. Compliance plumbing, not inference.",
+      "archetype": {
+        "id": "chatbot",
+        "name": "Support chatbot",
+        "input_tokens": 1800,
+        "output_tokens": 350,
+        "cacheable_share": 0.55,
+        "retry_rate": 0.02,
+        "requests_per_user_month": 40,
+        "assumption": "A support assistant carrying a ~700-token system prompt and policy block, ~300 tokens of product context, and a rolling window of roughly three prior turns. The system prompt and policy are byte-identical every call, which is where the 55% cacheable share comes from; the conversation history is not, because it grows. Answers run 2-3 short paragraphs. Retries are rare because there is no output schema to violate."
+      },
+      "workload": {
+        "monthly_requests": 250000,
+        "input_tokens": 4200,
+        "output_tokens": 350,
+        "cacheable_share": 0.2,
+        "cache_hit_rate": 0.3,
+        "retry_rate": 0.03,
+        "model_mix": {
+          "claude-sonnet-5": 1.0
+        },
+        "routing": "always_best",
+        "fixed_monthly_usd": 3500
+      },
+      "economics": {
+        "monthly_requests": 250000,
+        "routing": "always_best",
+        "plan": {
+          "kind": "per_request",
+          "name": "Per usage",
+          "failure_mode": "Revenue is unforecastable and buyers hate it. Procurement cannot approve an unbounded line item, so enterprise deals stall; and because margin is constant, you have no incentive to make the feature efficient.",
+          "price_per_request_usd": 0.35
+        },
+        "cost": {
+          "cost_per_request_usd": 0.018138918,
+          "cost_per_1k_requests_usd": 18.138918,
+          "variable_monthly_usd": 4534.7295,
+          "fixed_monthly_usd": 3500,
+          "total_monthly_usd": 8034.7295,
+          "by_model": {
+            "claude-sonnet-5": 0.01813892
+          },
+          "retry_overhead_usd": 0.0005283179999999998,
+          "cache_savings_usd": 0.0008954819999999995,
+          "blended_input_per_1m": 3.0,
+          "blended_output_per_1m": 15.0
+        },
+        "monthly_revenue_usd": 87500.0,
+        "gross_profit_usd": 79465.2705,
+        "gross_margin": 0.90817452,
+        "contribution_margin": 0.94817452,
+        "break_even": {
+          "reachable": true,
+          "monthly_requests": 10546.58165671864,
+          "contribution_per_request_usd": 0.331861082,
+          "reason": "$3,500/mo of fixed cost divided by $0.331861 of contribution per request."
+        },
+        "verdict": "Making $79,465/mo at a 91% gross margin ($0.01814 cost per request)."
+      },
+      "customer": {
+        "requests_per_customer_month": 250000,
+        "revenue_per_customer_month_usd": 87500.0,
+        "cost_per_customer_month_usd": 4534.7295,
+        "contribution_per_customer_month_usd": 82965.2705,
+        "contribution_margin": 0.94817452,
+        "cac_usd": 180000,
+        "payback_months": 2.1695825122392627,
+        "payback_note": "$180,000 CAC recovered after 2.2 months of contribution."
+      },
+      "sensitivity": {
+        "delta": 0.2,
+        "base_margin": 0.90817452,
+        "dominant": "price_multiplier",
+        "impacts": [
+          {
+            "lever": "price_multiplier",
+            "label": "Model price tier",
+            "base_value": 1.0,
+            "low_value": 0.8,
+            "high_value": 1.2,
+            "margin_low": 0.918539616,
+            "margin_high": 0.897809424,
+            "swing": 0.020730192000000036
+          },
+          {
+            "lever": "monthly_requests",
+            "label": "Traffic forecast",
+            "base_value": 250000.0,
+            "low_value": 200000.0,
+            "high_value": 300000.0,
+            "margin_low": 0.89817452,
+            "margin_high": 0.9148411866666666,
+            "swing": 0.016666666666666607
+          },
+          {
+            "lever": "input_tokens",
+            "label": "Prompt size",
+            "base_value": 4200.0,
+            "low_value": 3360.0,
+            "high_value": 5040.0,
+            "margin_low": 0.9154496160000001,
+            "margin_high": 0.9008994239999999,
+            "swing": 0.014550192000000184
+          },
+          {
+            "lever": "output_tokens",
+            "label": "Response length",
+            "base_value": 350.0,
+            "low_value": 280.0,
+            "high_value": 420.0,
+            "margin_low": 0.91126452,
+            "margin_high": 0.90508452,
+            "swing": 0.006180000000000074
+          },
+          {
+            "lever": "cache_hit_rate",
+            "label": "Prompt-cache hit rate",
+            "base_value": 0.3,
+            "low_value": 0.24,
+            "high_value": 0.36,
+            "margin_low": 0.9076628160000001,
+            "margin_high": 0.9086862239999999,
+            "swing": 0.0010234079999997814
+          },
+          {
+            "lever": "retry_rate",
+            "label": "Retry rate",
+            "base_value": 0.03,
+            "low_value": 0.024,
+            "high_value": 0.036,
+            "margin_low": 0.9084764160000001,
+            "margin_high": 0.907872624,
+            "swing": 0.0006037920000000474
+          }
+        ]
+      },
+      "sweep": [
+        {
+          "monthly_requests": 2500,
+          "total_cost_usd": 3545.347295,
+          "variable_cost_usd": 45.347295,
+          "revenue_usd": 875.0,
+          "gross_profit_usd": -2670.347295,
+          "gross_margin": -3.05182548
+        },
+        {
+          "monthly_requests": 5386,
+          "total_cost_usd": 3597.696212348,
+          "variable_cost_usd": 97.696212348,
+          "revenue_usd": 1885.1,
+          "gross_profit_usd": -1712.5962123479999,
+          "gross_margin": -0.9084909088897141
+        },
+        {
+          "monthly_requests": 11604,
+          "total_cost_usd": 3710.484004472,
+          "variable_cost_usd": 210.484004472,
+          "revenue_usd": 4061.3999999999996,
+          "gross_profit_usd": 350.9159955279997,
+          "gross_margin": 0.08640271717338842
+        },
+        {
+          "monthly_requests": 25000,
+          "total_cost_usd": 3953.47295,
+          "variable_cost_usd": 453.47295,
+          "revenue_usd": 8750.0,
+          "gross_profit_usd": 4796.527050000001,
+          "gross_margin": 0.5481745200000001
+        },
+        {
+          "monthly_requests": 53861,
+          "total_cost_usd": 4476.980262398,
+          "variable_cost_usd": 976.980262398,
+          "revenue_usd": 18851.35,
+          "gross_profit_usd": 14374.369737601999,
+          "gross_margin": 0.7625114242535416
+        },
+        {
+          "monthly_requests": 116040,
+          "total_cost_usd": 5604.84004472,
+          "variable_cost_usd": 2104.84004472,
+          "revenue_usd": 40614.0,
+          "gross_profit_usd": 35009.15995528,
+          "gross_margin": 0.8619973397173389
+        },
+        {
+          "monthly_requests": 250000,
+          "total_cost_usd": 8034.7295,
+          "variable_cost_usd": 4534.7295,
+          "revenue_usd": 87500.0,
+          "gross_profit_usd": 79465.2705,
+          "gross_margin": 0.90817452
+        },
+        {
+          "monthly_requests": 538609,
+          "total_cost_usd": 13269.784485062,
+          "variable_cost_usd": 9769.784485062,
+          "revenue_usd": 188513.15,
+          "gross_profit_usd": 175243.365514938,
+          "gross_margin": 0.9296081759545051
+        },
+        {
+          "monthly_requests": 1160397,
+          "total_cost_usd": 24548.346030446002,
+          "variable_cost_usd": 21048.346030446002,
+          "revenue_usd": 406138.94999999995,
+          "gross_profit_usd": 381590.60396955395,
+          "gross_margin": 0.9395567796921571
+        },
+        {
+          "monthly_requests": 2500000,
+          "total_cost_usd": 48847.295,
+          "variable_cost_usd": 45347.295,
+          "revenue_usd": 875000.0,
+          "gross_profit_usd": 826152.705,
+          "gross_margin": 0.9441745199999999
+        },
+        {
+          "monthly_requests": 5386087,
+          "total_cost_usd": 101197.790433866,
+          "variable_cost_usd": 97697.790433866,
+          "revenue_usd": 1885130.45,
+          "gross_profit_usd": 1783932.659566134,
+          "gross_margin": 0.9463178845613226
+        },
+        {
+          "monthly_requests": 11603972,
+          "total_cost_usd": 213983.496582296,
+          "variable_cost_usd": 210483.496582296,
+          "revenue_usd": 4061390.1999999997,
+          "gross_profit_usd": 3847406.7034177035,
+          "gross_margin": 0.9473127461177465
+        },
+        {
+          "monthly_requests": 25000000,
+          "total_cost_usd": 456972.95,
+          "variable_cost_usd": 453472.95,
+          "revenue_usd": 8750000.0,
+          "gross_profit_usd": 8293027.05,
+          "gross_margin": 0.94777452
+        }
+      ],
+      "plan_comparison": [
+        {
+          "plan": {
+            "kind": "per_request",
+            "name": "Per usage",
+            "failure_mode": "Revenue is unforecastable and buyers hate it. Procurement cannot approve an unbounded line item, so enterprise deals stall; and because margin is constant, you have no incentive to make the feature efficient.",
+            "price_per_request_usd": 0.35
+          },
+          "margin": 0.90817452,
+          "margin_at_3x_usage": 0.9348411866666667,
+          "revenue_at_3x_usage": 262500.0,
+          "break_even": {
+            "reachable": true,
+            "monthly_requests": 10546.58165671864,
+            "contribution_per_request_usd": 0.331861082,
+            "reason": "$3,500/mo of fixed cost divided by $0.331861 of contribution per request."
+          }
+        },
+        {
+          "plan": {
+            "kind": "per_seat",
+            "name": "Per seat",
+            "failure_mode": "Your best customers lose you the most money. Revenue is flat per seat while cost scales with usage, so the power users who prove the product works are the ones destroying the margin \u2014 and you cannot see it in aggregate because light users subsidise them until they don't.",
+            "price_per_seat_month_usd": 87500.0,
+            "requests_per_seat_month": 250000
+          },
+          "margin": 0.90817452,
+          "margin_at_3x_usage": 0.8045235599999999,
+          "revenue_at_3x_usage": 87500.0,
+          "break_even": {
+            "reachable": true,
+            "monthly_requests": 10546.58165671864,
+            "contribution_per_request_usd": 0.331861082,
+            "reason": "$3,500/mo of fixed cost divided by $0.331861 of contribution per request."
+          }
+        },
+        {
+          "plan": {
+            "kind": "tiered",
+            "name": "Tiered with overage",
+            "failure_mode": "Inside a tier the marginal request earns nothing, so a customer parked just under a tier ceiling has the same economics as a per-seat customer. Tiers only work if the overage rate is real and you are willing to enforce it \u2014 a tier ceiling nobody is ever billed past is a flat fee.",
+            "tiers": [
+              [
+                125000.0,
+                52500.0
+              ],
+              [
+                250000,
+                87500.0
+              ],
+              [
+                500000,
+                157500.0
+              ]
+            ],
+            "overage_per_request_usd": 0.35
+          },
+          "margin": 0.90817452,
+          "margin_at_3x_usage": 0.9301869857142857,
+          "revenue_at_3x_usage": 245000.0,
+          "break_even": {
+            "reachable": true,
+            "monthly_requests": 0.0,
+            "contribution_per_request_usd": -0.018138918,
+            "reason": "Profitable at any volume: the plan's base fee already covers fixed cost."
+          }
+        },
+        {
+          "plan": {
+            "kind": "freemium",
+            "name": "Freemium",
+            "failure_mode": "The free tier is a variable cost with no revenue attached, and unlike storage or bandwidth it does not get cheaper at scale. At a 3% conversion rate, 97 users' worth of inference is funded by three subscriptions \u2014 which only works if the free tier is capped hard enough that a free user cannot cost more than a paid one earns.",
+            "free_requests_per_user_month": 250000,
+            "requests_per_user_month": 250000,
+            "paid_price_per_user_month_usd": 2916666.666666667,
+            "conversion_rate": 0.03
+          },
+          "margin": 0.90817452,
+          "margin_at_3x_usage": 0.8045235599999999,
+          "revenue_at_3x_usage": 87500.0,
+          "break_even": {
+            "reachable": true,
+            "monthly_requests": 10546.58165671864,
+            "contribution_per_request_usd": 0.331861082,
+            "reason": "$3,500/mo of fixed cost divided by $0.331861 of contribution per request."
+          }
+        }
+      ]
+    },
+    {
+      "id": "clinic-documentation-20",
+      "name": "Clinical documentation assistant, 20-clinician clinic",
+      "industry": "Healthcare",
+      "question": "Ambient documentation at $300 per clinician per month \u2014 the going rate. Does a 20-clinician clinic cover the cost of being HIPAA-compliant?",
+      "assumptions": [
+        "20 clinicians drafting 120 visit summaries a month each. The token profile is overridden well above the generic document-grader archetype: a visit transcript runs ~6,000 tokens in and a structured SOAP note ~1,800 out.",
+        "Usage per seat is capped by physical reality \u2014 a clinician can only see so many patients in a day. This is the rare case where per-seat pricing is genuinely safe, because the ceiling is a human bottleneck rather than user enthusiasm.",
+        "6% retry rate: structured clinical notes have a schema, and a malformed note has to be re-drafted in full.",
+        "$300 per clinician per month is consistent with published ambient-scribe pricing. The scenario does not fail because the price is too low.",
+        "Inference is 1.4% of total cost here \u2014 $111 of tokens against $8,000 of compliance. Nothing you do to the model changes the answer; only the seat count does."
+      ],
+      "fixed_cost_note": "HIPAA-eligible infrastructure, BAAs with every subprocessor, seven-year audit retention, and the clinical safety review board that signs off on template changes. This figure barely moves with volume, which is the entire finding.",
       "archetype": {
         "id": "doc_grader",
         "name": "Document grader",
@@ -116,7 +461,696 @@
         "assumption": "An essay or document scored against a rubric: ~1,100 tokens of rubric and few-shot exemplars (stable, cacheable) plus a ~2,100-token submission (never cacheable). Output is structured feedback plus per-criterion scores. The 5% retry rate is the JSON-schema failure rate this class of task shows in practice \u2014 a malformed score block has to be re-asked, and that retry costs a full second call, not a partial one."
       },
       "workload": {
-        "monthly_requests": 60000,
+        "monthly_requests": 2400,
+        "input_tokens": 6000,
+        "output_tokens": 1800,
+        "cacheable_share": 0.25,
+        "cache_hit_rate": 0.5,
+        "retry_rate": 0.06,
+        "model_mix": {
+          "claude-sonnet-5": 1.0
+        },
+        "routing": "always_best",
+        "fixed_monthly_usd": 8000
+      },
+      "economics": {
+        "monthly_requests": 2400,
+        "routing": "always_best",
+        "plan": {
+          "kind": "per_seat",
+          "name": "Per seat",
+          "failure_mode": "Your best customers lose you the most money. Revenue is flat per seat while cost scales with usage, so the power users who prove the product works are the ones destroying the margin \u2014 and you cannot see it in aggregate because light users subsidise them until they don't.",
+          "price_per_seat_month_usd": 300.0,
+          "requests_per_seat_month": 120
+        },
+        "cost": {
+          "cost_per_request_usd": 0.04614975,
+          "cost_per_1k_requests_usd": 46.149750000000004,
+          "variable_monthly_usd": 110.75940000000001,
+          "fixed_monthly_usd": 8000,
+          "total_monthly_usd": 8110.7594,
+          "by_model": {
+            "claude-sonnet-5": 0.04614975
+          },
+          "retry_overhead_usd": 0.0026122500000000035,
+          "cache_savings_usd": 0.002742749999999995,
+          "blended_input_per_1m": 3.0,
+          "blended_output_per_1m": 15.0
+        },
+        "monthly_revenue_usd": 6000.0,
+        "gross_profit_usd": -2110.7594,
+        "gross_margin": -0.35179323333333334,
+        "contribution_margin": 0.9815401,
+        "break_even": {
+          "reachable": true,
+          "monthly_requests": 3260.1826456198787,
+          "contribution_per_request_usd": 2.45385025,
+          "reason": "$8,000/mo of fixed cost divided by $2.453850 of contribution per request."
+        },
+        "verdict": "Losing $2,111/mo. Revenue of $6,000 does not cover $8,111 of cost. It clears at 3,260 requests/mo \u2014 860 more than today, or 1.36x the current volume."
+      },
+      "customer": {
+        "requests_per_customer_month": 120,
+        "revenue_per_customer_month_usd": 300.0,
+        "cost_per_customer_month_usd": 5.5379700000000005,
+        "contribution_per_customer_month_usd": 294.46203,
+        "contribution_margin": 0.9815401000000001,
+        "cac_usd": 900,
+        "payback_months": 3.0564212302686355,
+        "payback_note": "$900 CAC recovered after 3.1 months of contribution."
+      },
+      "sensitivity": {
+        "delta": 0.2,
+        "base_margin": -0.35179323333333334,
+        "dominant": "monthly_requests",
+        "impacts": [
+          {
+            "lever": "monthly_requests",
+            "label": "Traffic forecast",
+            "base_value": 2400.0,
+            "low_value": 1920.0,
+            "high_value": 2880.0,
+            "margin_low": -0.6851265666666666,
+            "margin_high": -0.12957101111111113,
+            "swing": 0.5555555555555555
+          },
+          {
+            "lever": "price_multiplier",
+            "label": "Model price tier",
+            "base_value": 1.0,
+            "low_value": 0.8,
+            "high_value": 1.2,
+            "margin_low": -0.34810125333333325,
+            "margin_high": -0.3554852133333334,
+            "swing": 0.007383960000000134
+          },
+          {
+            "lever": "output_tokens",
+            "label": "Response length",
+            "base_value": 1800.0,
+            "low_value": 1440.0,
+            "high_value": 2160.0,
+            "margin_low": -0.3495036333333334,
+            "margin_high": -0.3540828333333334,
+            "swing": 0.0045792000000000055
+          },
+          {
+            "lever": "input_tokens",
+            "label": "Prompt size",
+            "base_value": 6000.0,
+            "low_value": 4800.0,
+            "high_value": 7200.0,
+            "margin_low": -0.3503908533333333,
+            "margin_high": -0.3531956133333333,
+            "swing": 0.0028047600000000172
+          },
+          {
+            "lever": "cache_hit_rate",
+            "label": "Prompt-cache hit rate",
+            "base_value": 0.5,
+            "low_value": 0.4,
+            "high_value": 0.6,
+            "margin_low": -0.35201265333333337,
+            "margin_high": -0.35157381333333326,
+            "swing": 0.0004388400000001069
+          },
+          {
+            "lever": "retry_rate",
+            "label": "Retry rate",
+            "base_value": 0.06,
+            "low_value": 0.048,
+            "high_value": 0.072,
+            "margin_low": -0.35158425333333326,
+            "margin_high": -0.35200221333333337,
+            "swing": 0.000417960000000106
+          }
+        ]
+      },
+      "sweep": [
+        {
+          "monthly_requests": 24,
+          "total_cost_usd": 8001.107594,
+          "variable_cost_usd": 1.1075940000000002,
+          "revenue_usd": 60.0,
+          "gross_profit_usd": -7941.107594,
+          "gross_margin": -132.35179323333332
+        },
+        {
+          "monthly_requests": 52,
+          "total_cost_usd": 8002.399787,
+          "variable_cost_usd": 2.3997870000000003,
+          "revenue_usd": 130.0,
+          "gross_profit_usd": -7872.399787,
+          "gross_margin": -60.55692143846154
+        },
+        {
+          "monthly_requests": 111,
+          "total_cost_usd": 8005.12262225,
+          "variable_cost_usd": 5.12262225,
+          "revenue_usd": 277.5,
+          "gross_profit_usd": -7727.62262225,
+          "gross_margin": -27.84728872882883
+        },
+        {
+          "monthly_requests": 240,
+          "total_cost_usd": 8011.07594,
+          "variable_cost_usd": 11.075940000000001,
+          "revenue_usd": 600.0,
+          "gross_profit_usd": -7411.07594,
+          "gross_margin": -12.351793233333332
+        },
+        {
+          "monthly_requests": 517,
+          "total_cost_usd": 8023.85942075,
+          "variable_cost_usd": 23.85942075,
+          "revenue_usd": 1292.5,
+          "gross_profit_usd": -6731.35942075,
+          "gross_margin": -5.208015025725339
+        },
+        {
+          "monthly_requests": 1114,
+          "total_cost_usd": 8051.4108215,
+          "variable_cost_usd": 51.410821500000004,
+          "revenue_usd": 2785.0,
+          "gross_profit_usd": -5266.4108215,
+          "gross_margin": -1.8909913183123876
+        },
+        {
+          "monthly_requests": 2400,
+          "total_cost_usd": 8110.7594,
+          "variable_cost_usd": 110.75940000000001,
+          "revenue_usd": 6000.0,
+          "gross_profit_usd": -2110.7594,
+          "gross_margin": -0.35179323333333334
+        },
+        {
+          "monthly_requests": 5171,
+          "total_cost_usd": 8238.64035725,
+          "variable_cost_usd": 238.64035725000002,
+          "revenue_usd": 12927.5,
+          "gross_profit_usd": 4688.85964275,
+          "gross_margin": 0.36270428487719975
+        },
+        {
+          "monthly_requests": 11140,
+          "total_cost_usd": 8514.108215,
+          "variable_cost_usd": 514.1082150000001,
+          "revenue_usd": 27850.0,
+          "gross_profit_usd": 19335.891785,
+          "gross_margin": 0.6942869581687612
+        },
+        {
+          "monthly_requests": 24000,
+          "total_cost_usd": 9107.594000000001,
+          "variable_cost_usd": 1107.594,
+          "revenue_usd": 60000.0,
+          "gross_profit_usd": 50892.406,
+          "gross_margin": 0.8482067666666667
+        },
+        {
+          "monthly_requests": 51706,
+          "total_cost_usd": 10386.2189735,
+          "variable_cost_usd": 2386.2189735,
+          "revenue_usd": 129265.0,
+          "gross_profit_usd": 118878.7810265,
+          "gross_margin": 0.9196517311453216
+        },
+        {
+          "monthly_requests": 111398,
+          "total_cost_usd": 13140.9898505,
+          "variable_cost_usd": 5140.9898505,
+          "revenue_usd": 278495.0,
+          "gross_profit_usd": 265354.0101495,
+          "gross_margin": 0.9528142700928203
+        },
+        {
+          "monthly_requests": 240000,
+          "total_cost_usd": 19075.940000000002,
+          "variable_cost_usd": 11075.94,
+          "revenue_usd": 600000.0,
+          "gross_profit_usd": 580924.06,
+          "gross_margin": 0.9682067666666667
+        }
+      ],
+      "plan_comparison": [
+        {
+          "plan": {
+            "kind": "per_request",
+            "name": "Per usage",
+            "failure_mode": "Revenue is unforecastable and buyers hate it. Procurement cannot approve an unbounded line item, so enterprise deals stall; and because margin is constant, you have no incentive to make the feature efficient.",
+            "price_per_request_usd": 2.5
+          },
+          "margin": -0.35179323333333334,
+          "margin_at_3x_usage": 0.5370956555555555,
+          "revenue_at_3x_usage": 18000.0,
+          "break_even": {
+            "reachable": true,
+            "monthly_requests": 3260.1826456198787,
+            "contribution_per_request_usd": 2.45385025,
+            "reason": "$8,000/mo of fixed cost divided by $2.453850 of contribution per request."
+          }
+        },
+        {
+          "plan": {
+            "kind": "per_seat",
+            "name": "Per seat",
+            "failure_mode": "Your best customers lose you the most money. Revenue is flat per seat while cost scales with usage, so the power users who prove the product works are the ones destroying the margin \u2014 and you cannot see it in aggregate because light users subsidise them until they don't.",
+            "price_per_seat_month_usd": 300.0,
+            "requests_per_seat_month": 120
+          },
+          "margin": -0.35179323333333334,
+          "margin_at_3x_usage": -0.38871303333333346,
+          "revenue_at_3x_usage": 6000.0,
+          "break_even": {
+            "reachable": true,
+            "monthly_requests": 3260.1826456198787,
+            "contribution_per_request_usd": 2.45385025,
+            "reason": "$8,000/mo of fixed cost divided by $2.453850 of contribution per request."
+          }
+        },
+        {
+          "plan": {
+            "kind": "tiered",
+            "name": "Tiered with overage",
+            "failure_mode": "Inside a tier the marginal request earns nothing, so a customer parked just under a tier ceiling has the same economics as a per-seat customer. Tiers only work if the overage rate is real and you are willing to enforce it \u2014 a tier ceiling nobody is ever billed past is a flat fee.",
+            "tiers": [
+              [
+                1200.0,
+                3600.0
+              ],
+              [
+                2400,
+                6000.0
+              ],
+              [
+                4800,
+                10800.0
+              ]
+            ],
+            "overage_per_request_usd": 2.5
+          },
+          "margin": -0.35179323333333334,
+          "margin_at_3x_usage": 0.5040310595238094,
+          "revenue_at_3x_usage": 16800.0,
+          "break_even": {
+            "reachable": true,
+            "monthly_requests": 2400.0000000000005,
+            "contribution_per_request_usd": -0.04614975,
+            "reason": "First volume at which revenue covers $8,000/mo of fixed cost plus tokens. Revenue is stepped, so profit is not monotonic \u2014 above a tier ceiling it can fall again until overage billing catches up."
+          }
+        },
+        {
+          "plan": {
+            "kind": "freemium",
+            "name": "Freemium",
+            "failure_mode": "The free tier is a variable cost with no revenue attached, and unlike storage or bandwidth it does not get cheaper at scale. At a 3% conversion rate, 97 users' worth of inference is funded by three subscriptions \u2014 which only works if the free tier is capped hard enough that a free user cannot cost more than a paid one earns.",
+            "free_requests_per_user_month": 120,
+            "requests_per_user_month": 120,
+            "paid_price_per_user_month_usd": 10000.0,
+            "conversion_rate": 0.03
+          },
+          "margin": -0.35179323333333334,
+          "margin_at_3x_usage": -0.38871303333333346,
+          "revenue_at_3x_usage": 6000.0,
+          "break_even": {
+            "reachable": true,
+            "monthly_requests": 3260.1826456198787,
+            "contribution_per_request_usd": 2.45385025,
+            "reason": "$8,000/mo of fixed cost divided by $2.453850 of contribution per request."
+          }
+        }
+      ]
+    },
+    {
+      "id": "retail-location-attributes",
+      "name": "Store-location attribute classification, 8M records",
+      "industry": "Retail / location intelligence",
+      "question": "Classifying 8 million store-location attributes a month at $0.0015 a record. At this volume, does the model choice decide the business?",
+      "assumptions": [
+        "8 million POI records a month, each classified against a fixed taxonomy \u2014 store format, service attributes, category. The taxonomy is ~630 tokens and identical on every call, which is why the cache hit rate reaches 92%.",
+        "95% of records are handled by GPT-4o-mini; only the 5% the classifier is unsure about escalate to GPT-4o. This is exactly the quality-bar routing policy EvalKit's router produces from measured pass rates.",
+        "Sending all 8 million records to GPT-4o instead \u2014 the always-best default \u2014 costs $21,174 a month against $12,000 of revenue: a -76.5% margin that never breaks even at any volume. Same product, same price, same customers. Model selection is not an optimisation here; it is the business.",
+        "Priced at $0.0015 a record against a manual-research alternative of roughly $0.40 a record.",
+        "PriceLab prices the standard tier. Batch APIs would discount this further, so treat the cost as an upper bound."
+      ],
+      "fixed_cost_note": "Batch orchestration, the retry queue, the results warehouse, and the human QA sampling that keeps the dataset saleable.",
+      "archetype": {
+        "id": "batch_classifier",
+        "name": "Batch classifier",
+        "input_tokens": 900,
+        "output_tokens": 60,
+        "cacheable_share": 0.7,
+        "retry_rate": 0.01,
+        "requests_per_user_month": 2000,
+        "assumption": "A long taxonomy or label definition (~630 tokens, identical every call) plus a short item to classify. Output is a label and a confidence, so it is tiny. High cacheable share and low output make this the cheapest archetype per request by an order of magnitude \u2014 and the one where volume is high enough that the per-request number still adds up to real money. Note: batch APIs typically discount this further; PriceLab prices the standard tier, so treat these figures as an upper bound."
+      },
+      "workload": {
+        "monthly_requests": 8000000,
+        "input_tokens": 900,
+        "output_tokens": 60,
+        "cacheable_share": 0.7,
+        "cache_hit_rate": 0.92,
+        "retry_rate": 0.01,
+        "model_mix": {
+          "gpt-4o-mini": 0.95,
+          "gpt-4o": 0.05
+        },
+        "routing": "quality_bar",
+        "fixed_monthly_usd": 4000
+      },
+      "economics": {
+        "monthly_requests": 8000000,
+        "routing": "quality_bar",
+        "plan": {
+          "kind": "per_request",
+          "name": "Per usage",
+          "failure_mode": "Revenue is unforecastable and buyers hate it. Procurement cannot approve an unbounded line item, so enterprise deals stall; and because margin is constant, you have no incentive to make the feature efficient.",
+          "price_per_request_usd": 0.0015
+        },
+        "cost": {
+          "cost_per_request_usd": 0.00022970278499999998,
+          "cost_per_1k_requests_usd": 0.229702785,
+          "variable_monthly_usd": 1837.6222799999998,
+          "fixed_monthly_usd": 4000,
+          "total_monthly_usd": 5837.62228,
+          "by_model": {
+            "gpt-4o-mini": 0.00012237,
+            "gpt-4o": 0.00010734
+          },
+          "retry_overhead_usd": 2.2742849999999714e-06,
+          "cache_savings_usd": 7.829671500000001e-05,
+          "blended_input_per_1m": 0.26749999999999996,
+          "blended_output_per_1m": 1.0699999999999998
+        },
+        "monthly_revenue_usd": 12000.0,
+        "gross_profit_usd": 6162.37772,
+        "gross_margin": 0.5135314766666667,
+        "contribution_margin": 0.84686481,
+        "break_even": {
+          "reachable": true,
+          "monthly_requests": 3148869.376998516,
+          "contribution_per_request_usd": 0.001270297215,
+          "reason": "$4,000/mo of fixed cost divided by $0.001270 of contribution per request."
+        },
+        "verdict": "Making $6,162/mo at a 51% gross margin ($0.00023 cost per request)."
+      },
+      "customer": {
+        "requests_per_customer_month": 8000000,
+        "revenue_per_customer_month_usd": 12000.0,
+        "cost_per_customer_month_usd": 1837.62228,
+        "contribution_per_customer_month_usd": 10162.37772,
+        "contribution_margin": 0.84686481,
+        "cac_usd": 40000,
+        "payback_months": 3.9360867212481447,
+        "payback_note": "$40,000 CAC recovered after 3.9 months of contribution."
+      },
+      "sensitivity": {
+        "delta": 0.2,
+        "base_margin": 0.5135314766666667,
+        "dominant": "monthly_requests",
+        "impacts": [
+          {
+            "lever": "monthly_requests",
+            "label": "Traffic forecast",
+            "base_value": 8000000.0,
+            "low_value": 6400000.0,
+            "high_value": 9600000.0,
+            "margin_low": 0.4301981433333333,
+            "margin_high": 0.5690870322222223,
+            "swing": 0.13888888888888906
+          },
+          {
+            "lever": "price_multiplier",
+            "label": "Model price tier",
+            "base_value": 1.0,
+            "low_value": 0.8,
+            "high_value": 1.2,
+            "margin_low": 0.5441585146666666,
+            "margin_high": 0.4829044386666666,
+            "swing": 0.061254076000000046
+          },
+          {
+            "lever": "input_tokens",
+            "label": "Prompt size",
+            "base_value": 900.0,
+            "low_value": 720.0,
+            "high_value": 1080.0,
+            "margin_low": 0.5355129146666666,
+            "margin_high": 0.4915500386666667,
+            "swing": 0.04396287599999993
+          },
+          {
+            "lever": "output_tokens",
+            "label": "Response length",
+            "base_value": 60.0,
+            "low_value": 48.0,
+            "high_value": 72.0,
+            "margin_low": 0.5221770766666667,
+            "margin_high": 0.5048858766666666,
+            "swing": 0.017291200000000062
+          },
+          {
+            "lever": "cache_hit_rate",
+            "label": "Prompt-cache hit rate",
+            "base_value": 0.92,
+            "low_value": 0.7360000000000001,
+            "high_value": 1.0,
+            "margin_low": 0.5030919146666667,
+            "margin_high": 0.5180704166666666,
+            "swing": 0.01497850199999995
+          },
+          {
+            "lever": "retry_rate",
+            "label": "Retry rate",
+            "base_value": 0.01,
+            "low_value": 0.008,
+            "high_value": 0.012,
+            "margin_low": 0.5138347146666666,
+            "margin_high": 0.5132282386666667,
+            "swing": 0.0006064759999999669
+          }
+        ]
+      },
+      "sweep": [
+        {
+          "monthly_requests": 80000,
+          "total_cost_usd": 4018.3762228,
+          "variable_cost_usd": 18.376222799999997,
+          "revenue_usd": 120.0,
+          "gross_profit_usd": -3898.3762228,
+          "gross_margin": -32.486468523333336
+        },
+        {
+          "monthly_requests": 172355,
+          "total_cost_usd": 4039.590423508675,
+          "variable_cost_usd": 39.590423508674995,
+          "revenue_usd": 258.5325,
+          "gross_profit_usd": -3781.0579235086752,
+          "gross_margin": -14.625077789092957
+        },
+        {
+          "monthly_requests": 371327,
+          "total_cost_usd": 4085.294846045695,
+          "variable_cost_usd": 85.294846045695,
+          "revenue_usd": 556.9905,
+          "gross_profit_usd": -3528.304346045695,
+          "gross_margin": -6.334586220134266
+        },
+        {
+          "monthly_requests": 800000,
+          "total_cost_usd": 4183.762228,
+          "variable_cost_usd": 183.762228,
+          "revenue_usd": 1200.0,
+          "gross_profit_usd": -2983.7622279999996,
+          "gross_margin": -2.486468523333333
+        },
+        {
+          "monthly_requests": 1723548,
+          "total_cost_usd": 4395.90377568118,
+          "variable_cost_usd": 395.90377568118,
+          "revenue_usd": 2585.322,
+          "gross_profit_usd": -1810.5817756811803,
+          "gross_margin": -0.7003312452689375
+        },
+        {
+          "monthly_requests": 3713271,
+          "total_cost_usd": 4852.948690159735,
+          "variable_cost_usd": 852.948690159735,
+          "revenue_usd": 5569.9065,
+          "gross_profit_usd": 716.9578098402653,
+          "gross_margin": 0.12871990038616724
+        },
+        {
+          "monthly_requests": 8000000,
+          "total_cost_usd": 5837.62228,
+          "variable_cost_usd": 1837.6222799999998,
+          "revenue_usd": 12000.0,
+          "gross_profit_usd": 6162.37772,
+          "gross_margin": 0.5135314766666667
+        },
+        {
+          "monthly_requests": 17235478,
+          "total_cost_usd": 7959.03729740623,
+          "variable_cost_usd": 3959.0372974062298,
+          "revenue_usd": 25853.217,
+          "gross_profit_usd": 17894.17970259377,
+          "gross_margin": 0.6921451865194869
+        },
+        {
+          "monthly_requests": 37132711,
+          "total_cost_usd": 12529.487131300135,
+          "variable_cost_usd": 8529.487131300135,
+          "revenue_usd": 55699.0665,
+          "gross_profit_usd": 43169.579368699866,
+          "gross_margin": 0.7750503209726121
+        },
+        {
+          "monthly_requests": 80000000,
+          "total_cost_usd": 22376.2228,
+          "variable_cost_usd": 18376.2228,
+          "revenue_usd": 120000.0,
+          "gross_profit_usd": 97623.7772,
+          "gross_margin": 0.8135314766666666
+        },
+        {
+          "monthly_requests": 172354775,
+          "total_cost_usd": 43590.37182554837,
+          "variable_cost_usd": 39590.37182554837,
+          "revenue_usd": 258532.1625,
+          "gross_profit_usd": 214941.79067445162,
+          "gross_margin": 0.8313928472031081
+        },
+        {
+          "monthly_requests": 371327107,
+          "total_cost_usd": 89294.87062389299,
+          "variable_cost_usd": 85294.87062389299,
+          "revenue_usd": 556990.6605,
+          "gross_profit_usd": 467695.789876107,
+          "gross_margin": 0.8396833610392413
+        },
+        {
+          "monthly_requests": 800000000,
+          "total_cost_usd": 187762.22799999997,
+          "variable_cost_usd": 183762.22799999997,
+          "revenue_usd": 1200000.0,
+          "gross_profit_usd": 1012237.772,
+          "gross_margin": 0.8435314766666666
+        }
+      ],
+      "plan_comparison": [
+        {
+          "plan": {
+            "kind": "per_request",
+            "name": "Per usage",
+            "failure_mode": "Revenue is unforecastable and buyers hate it. Procurement cannot approve an unbounded line item, so enterprise deals stall; and because margin is constant, you have no incentive to make the feature efficient.",
+            "price_per_request_usd": 0.0015
+          },
+          "margin": 0.5135314766666667,
+          "margin_at_3x_usage": 0.735753698888889,
+          "revenue_at_3x_usage": 36000.0,
+          "break_even": {
+            "reachable": true,
+            "monthly_requests": 3148869.376998516,
+            "contribution_per_request_usd": 0.001270297215,
+            "reason": "$4,000/mo of fixed cost divided by $0.001270 of contribution per request."
+          }
+        },
+        {
+          "plan": {
+            "kind": "per_seat",
+            "name": "Per seat",
+            "failure_mode": "Your best customers lose you the most money. Revenue is flat per seat while cost scales with usage, so the power users who prove the product works are the ones destroying the margin \u2014 and you cannot see it in aggregate because light users subsidise them until they don't.",
+            "price_per_seat_month_usd": 12000.0,
+            "requests_per_seat_month": 8000000
+          },
+          "margin": 0.5135314766666667,
+          "margin_at_3x_usage": 0.20726109666666676,
+          "revenue_at_3x_usage": 12000.0,
+          "break_even": {
+            "reachable": true,
+            "monthly_requests": 3148869.376998516,
+            "contribution_per_request_usd": 0.001270297215,
+            "reason": "$4,000/mo of fixed cost divided by $0.001270 of contribution per request."
+          }
+        },
+        {
+          "plan": {
+            "kind": "tiered",
+            "name": "Tiered with overage",
+            "failure_mode": "Inside a tier the marginal request earns nothing, so a customer parked just under a tier ceiling has the same economics as a per-seat customer. Tiers only work if the overage rate is real and you are willing to enforce it \u2014 a tier ceiling nobody is ever billed past is a flat fee.",
+            "tiers": [
+              [
+                4000000.0,
+                7200.0
+              ],
+              [
+                8000000,
+                12000.0
+              ],
+              [
+                16000000,
+                21600.0
+              ]
+            ],
+            "overage_per_request_usd": 0.0015
+          },
+          "margin": 0.5135314766666667,
+          "margin_at_3x_usage": 0.7168789630952381,
+          "revenue_at_3x_usage": 33600.0,
+          "break_even": {
+            "reachable": true,
+            "monthly_requests": 0.0,
+            "contribution_per_request_usd": -0.000229702785,
+            "reason": "Profitable at any volume: the plan's base fee already covers fixed cost."
+          }
+        },
+        {
+          "plan": {
+            "kind": "freemium",
+            "name": "Freemium",
+            "failure_mode": "The free tier is a variable cost with no revenue attached, and unlike storage or bandwidth it does not get cheaper at scale. At a 3% conversion rate, 97 users' worth of inference is funded by three subscriptions \u2014 which only works if the free tier is capped hard enough that a free user cannot cost more than a paid one earns.",
+            "free_requests_per_user_month": 8000000,
+            "requests_per_user_month": 8000000,
+            "paid_price_per_user_month_usd": 400000.0,
+            "conversion_rate": 0.03
+          },
+          "margin": 0.5135314766666667,
+          "margin_at_3x_usage": 0.20726109666666676,
+          "revenue_at_3x_usage": 12000.0,
+          "break_even": {
+            "reachable": true,
+            "monthly_requests": 3148869.376998516,
+            "contribution_per_request_usd": 0.001270297215,
+            "reason": "$4,000/mo of fixed cost divided by $0.001270 of contribution per request."
+          }
+        }
+      ]
+    },
+    {
+      "id": "essay-feedback-peak",
+      "name": "Essay feedback, 5,000 students in a deadline month",
+      "industry": "Education",
+      "question": "A district buys an annual per-student licence at $12 a year. Coursework deadlines cluster. What happens in the month everything is due at once?",
+      "assumptions": [
+        "5,000 students on a $12-per-student annual licence, which is $1 per student per month of flat, non-negotiable revenue.",
+        "In an average month students submit about 12 drafts each \u2014 60,000 requests, $2,113 of cost against the same flat $5,000, a 57.7% margin. This scenario models the DEADLINE month instead, where submissions spike 6x to 72 per student and 360,000 requests.",
+        "Revenue does not move at all in the peak month. Nobody enrolled more students; the same students submitted more. That is the whole problem with a flat licence on seasonal usage.",
+        "Routing sends 70% of drafts to Haiku and reserves Sonnet for final submissions, and the rubric caches at a 70% hit rate. The cost side is already well optimised \u2014 this scenario does not fail for want of tuning.",
+        "Infrastructure has to be sized for the peak month, not the average one, so the fixed cost is set by the worst month and paid in all twelve."
+      ],
+      "fixed_cost_note": "Application hosting, submission storage, and a part-time on-call rotation. Sized for the peak, because that is when it has to stay up.",
+      "archetype": {
+        "id": "doc_grader",
+        "name": "Document grader",
+        "input_tokens": 3200,
+        "output_tokens": 700,
+        "cacheable_share": 0.35,
+        "retry_rate": 0.05,
+        "requests_per_user_month": 120,
+        "assumption": "An essay or document scored against a rubric: ~1,100 tokens of rubric and few-shot exemplars (stable, cacheable) plus a ~2,100-token submission (never cacheable). Output is structured feedback plus per-criterion scores. The 5% retry rate is the JSON-schema failure rate this class of task shows in practice \u2014 a malformed score block has to be re-asked, and that retry costs a full second call, not a partial one."
+      },
+      "workload": {
+        "monthly_requests": 360000,
         "input_tokens": 3200,
         "output_tokens": 700,
         "cacheable_share": 0.35,
@@ -130,21 +1164,21 @@
         "fixed_monthly_usd": 1500
       },
       "economics": {
-        "monthly_requests": 60000,
+        "monthly_requests": 360000,
         "routing": "quality_bar",
         "plan": {
           "kind": "per_seat",
           "name": "Per seat",
           "failure_mode": "Your best customers lose you the most money. Revenue is flat per seat while cost scales with usage, so the power users who prove the product works are the ones destroying the margin \u2014 and you cannot see it in aggregate because light users subsidise them until they don't.",
-          "price_per_seat_month_usd": 4.0,
-          "requests_per_seat_month": 12
+          "price_per_seat_month_usd": 1.0,
+          "requests_per_seat_month": 72
         },
         "cost": {
           "cost_per_request_usd": 0.010211712000000001,
           "cost_per_1k_requests_usd": 10.211712000000002,
-          "variable_monthly_usd": 612.7027200000001,
+          "variable_monthly_usd": 3676.2163200000005,
           "fixed_monthly_usd": 1500,
-          "total_monthly_usd": 2112.70272,
+          "total_monthly_usd": 5176.21632,
           "by_model": {
             "claude-haiku-4-5": 0.00446762,
             "claude-sonnet-5": 0.00574409
@@ -154,52 +1188,42 @@
           "blended_input_per_1m": 1.5999999999999999,
           "blended_output_per_1m": 8.0
         },
-        "monthly_revenue_usd": 20000.0,
-        "gross_profit_usd": 17887.29728,
-        "gross_margin": 0.8943648639999999,
-        "contribution_margin": 0.969364864,
+        "monthly_revenue_usd": 5000.0,
+        "gross_profit_usd": -176.21632000000045,
+        "gross_margin": -0.035243264000000094,
+        "contribution_margin": 0.26475673599999994,
         "break_even": {
           "reachable": true,
-          "monthly_requests": 4642.214884322442,
-          "contribution_per_request_usd": 0.32312162133333333,
-          "reason": "$1,500/mo of fixed cost divided by $0.323122 of contribution per request."
+          "monthly_requests": 407921.6326341176,
+          "contribution_per_request_usd": 0.003677176888888887,
+          "reason": "$1,500/mo of fixed cost divided by $0.003677 of contribution per request."
         },
-        "verdict": "Making $17,887/mo at a 89% gross margin ($0.01021 cost per request)."
+        "verdict": "Losing $176/mo. Revenue of $5,000 does not cover $5,176 of cost. It clears at 407,922 requests/mo \u2014 47,922 more than today, or 1.13x the current volume."
       },
       "customer": {
-        "requests_per_customer_month": 12,
-        "revenue_per_customer_month_usd": 4.0,
-        "cost_per_customer_month_usd": 0.12254054400000002,
-        "contribution_per_customer_month_usd": 3.877459456,
-        "contribution_margin": 0.969364864,
-        "cac_usd": 45,
-        "payback_months": 11.605537210806105,
-        "payback_note": "$45 CAC recovered after 11.6 months of contribution."
+        "requests_per_customer_month": 72,
+        "revenue_per_customer_month_usd": 1.0,
+        "cost_per_customer_month_usd": 0.7352432640000001,
+        "contribution_per_customer_month_usd": 0.26475673599999994,
+        "contribution_margin": 0.26475673599999994,
+        "cac_usd": 6,
+        "payback_months": 22.66231292411764,
+        "payback_note": "$6 CAC recovered after 22.7 months of contribution."
       },
       "sensitivity": {
         "delta": 0.2,
-        "base_margin": 0.8943648639999999,
-        "dominant": "monthly_requests",
+        "base_margin": -0.035243264000000094,
+        "dominant": "price_multiplier",
         "impacts": [
-          {
-            "lever": "monthly_requests",
-            "label": "Traffic forecast",
-            "base_value": 60000.0,
-            "low_value": 48000.0,
-            "high_value": 72000.0,
-            "margin_low": 0.875614864,
-            "margin_high": 0.906864864,
-            "swing": 0.03125
-          },
           {
             "lever": "price_multiplier",
             "label": "Model price tier",
             "base_value": 1.0,
             "low_value": 0.8,
             "high_value": 1.2,
-            "margin_low": 0.9004918912,
-            "margin_high": 0.8882378368,
-            "swing": 0.012254054399999936
+            "margin_low": 0.11180538879999985,
+            "margin_high": -0.18229191680000004,
+            "swing": 0.2940973055999999
           },
           {
             "lever": "output_tokens",
@@ -207,9 +1231,19 @@
             "base_value": 700.0,
             "low_value": 560.0,
             "high_value": 840.0,
-            "margin_low": 0.897892864,
-            "margin_high": 0.8908368640000001,
-            "swing": 0.007055999999999951
+            "margin_low": 0.04942873600000003,
+            "margin_high": -0.11991526400000002,
+            "swing": 0.16934400000000005
+          },
+          {
+            "lever": "monthly_requests",
+            "label": "Traffic forecast",
+            "base_value": 360000.0,
+            "low_value": 288000.0,
+            "high_value": 432000.0,
+            "margin_low": -0.11024326400000019,
+            "margin_high": 0.01475673599999997,
+            "swing": 0.12500000000000017
           },
           {
             "lever": "input_tokens",
@@ -217,9 +1251,9 @@
             "base_value": 3200.0,
             "low_value": 2560.0,
             "high_value": 3840.0,
-            "margin_low": 0.8969638912000001,
-            "margin_high": 0.8917658368,
-            "swing": 0.005198054400000096
+            "margin_low": 0.027133388800000102,
+            "margin_high": -0.09761991679999991,
+            "swing": 0.12475330560000002
           },
           {
             "lever": "cache_hit_rate",
@@ -227,9 +1261,9 @@
             "base_value": 0.7,
             "low_value": 0.5599999999999999,
             "high_value": 0.84,
-            "margin_low": 0.8934560512,
-            "margin_high": 0.8952736768,
-            "swing": 0.0018176255999999835
+            "margin_low": -0.05705477120000014,
+            "margin_high": -0.01343175680000004,
+            "swing": 0.0436230144000001
           },
           {
             "lever": "retry_rate",
@@ -237,116 +1271,116 @@
             "base_value": 0.05,
             "low_value": 0.04000000000000001,
             "high_value": 0.06,
-            "margin_low": 0.8946566272,
-            "margin_high": 0.8940731008,
-            "swing": 0.000583526400000034
+            "margin_low": -0.02824094720000012,
+            "margin_high": -0.042245580800000064,
+            "swing": 0.014004633599999945
           }
         ]
       },
       "sweep": [
         {
-          "monthly_requests": 600,
-          "total_cost_usd": 1506.1270272,
-          "variable_cost_usd": 6.127027200000001,
-          "revenue_usd": 200.0,
-          "gross_profit_usd": -1306.1270272,
-          "gross_margin": -6.530635136
+          "monthly_requests": 3600,
+          "total_cost_usd": 1536.7621632,
+          "variable_cost_usd": 36.7621632,
+          "revenue_usd": 50.0,
+          "gross_profit_usd": -1486.7621632,
+          "gross_margin": -29.735243264
         },
         {
-          "monthly_requests": 1293,
-          "total_cost_usd": 1513.203743616,
-          "variable_cost_usd": 13.203743616000002,
-          "revenue_usd": 431.0,
-          "gross_profit_usd": -1082.203743616,
-          "gross_margin": -2.5109135582737823
+          "monthly_requests": 7756,
+          "total_cost_usd": 1579.202038272,
+          "variable_cost_usd": 79.20203827200001,
+          "revenue_usd": 107.72222222222223,
+          "gross_profit_usd": -1471.4798160497778,
+          "gross_margin": -13.659946719389376
         },
         {
-          "monthly_requests": 2785,
-          "total_cost_usd": 1528.43961792,
-          "variable_cost_usd": 28.439617920000003,
-          "revenue_usd": 928.3333333333334,
-          "gross_profit_usd": -600.1062845866667,
-          "gross_margin": -0.6464340588007181
+          "monthly_requests": 16710,
+          "total_cost_usd": 1670.63770752,
+          "variable_cost_usd": 170.63770752000002,
+          "revenue_usd": 232.08333333333334,
+          "gross_profit_usd": -1438.5543741866668,
+          "gross_margin": -6.198438955202873
         },
         {
-          "monthly_requests": 6000,
-          "total_cost_usd": 1561.270272,
-          "variable_cost_usd": 61.270272000000006,
-          "revenue_usd": 2000.0,
-          "gross_profit_usd": 438.729728,
-          "gross_margin": 0.21936486400000002
+          "monthly_requests": 36000,
+          "total_cost_usd": 1867.621632,
+          "variable_cost_usd": 367.62163200000003,
+          "revenue_usd": 500.0,
+          "gross_profit_usd": -1367.621632,
+          "gross_margin": -2.735243264
         },
         {
-          "monthly_requests": 12927,
-          "total_cost_usd": 1632.006801024,
-          "variable_cost_usd": 132.00680102400003,
-          "revenue_usd": 4309.0,
-          "gross_profit_usd": 2676.993198976,
-          "gross_margin": 0.6212562541137154
+          "monthly_requests": 77560,
+          "total_cost_usd": 2292.0203827200003,
+          "variable_cost_usd": 792.02038272,
+          "revenue_usd": 1077.2222222222222,
+          "gross_profit_usd": -1214.798160497778,
+          "gross_margin": -1.127713609538938
         },
         {
-          "monthly_requests": 27850,
-          "total_cost_usd": 1784.3961792,
-          "variable_cost_usd": 284.39617920000006,
-          "revenue_usd": 9283.333333333334,
-          "gross_profit_usd": 7498.937154133334,
-          "gross_margin": 0.8077849717199282
+          "monthly_requests": 167097,
+          "total_cost_usd": 3206.3464400640005,
+          "variable_cost_usd": 1706.3464400640003,
+          "revenue_usd": 2320.7916666666665,
+          "gross_profit_usd": -885.554773397334,
+          "gross_margin": -0.3815744369115427
         },
         {
-          "monthly_requests": 60000,
-          "total_cost_usd": 2112.70272,
-          "variable_cost_usd": 612.7027200000001,
-          "revenue_usd": 20000.0,
-          "gross_profit_usd": 17887.29728,
-          "gross_margin": 0.8943648639999999
+          "monthly_requests": 360000,
+          "total_cost_usd": 5176.21632,
+          "variable_cost_usd": 3676.2163200000005,
+          "revenue_usd": 5000.0,
+          "gross_profit_usd": -176.21632000000045,
+          "gross_margin": -0.035243264000000094
         },
         {
-          "monthly_requests": 129266,
-          "total_cost_usd": 2820.027163392,
-          "variable_cost_usd": 1320.0271633920001,
-          "revenue_usd": 43088.666666666664,
-          "gross_profit_usd": 40268.639503274666,
-          "gross_margin": 0.9345529258260022
+          "monthly_requests": 775596,
+          "total_cost_usd": 9420.162980352,
+          "variable_cost_usd": 7920.162980352001,
+          "revenue_usd": 10772.166666666666,
+          "gross_profit_usd": 1352.0036863146652,
+          "gross_margin": 0.12550898330400867
         },
         {
-          "monthly_requests": 278495,
-          "total_cost_usd": 4343.9107334400005,
-          "variable_cost_usd": 2843.9107334400005,
-          "revenue_usd": 92831.66666666667,
-          "gross_profit_usd": 88487.75593322667,
-          "gross_margin": 0.9532065846772114
+          "monthly_requests": 1670972,
+          "total_cost_usd": 18563.484824064002,
+          "variable_cost_usd": 17063.484824064002,
+          "revenue_usd": 23207.944444444445,
+          "gross_profit_usd": 4644.459620380443,
+          "gross_margin": 0.20012369606875033
         },
         {
-          "monthly_requests": 600000,
-          "total_cost_usd": 7627.0272,
-          "variable_cost_usd": 6127.0272,
-          "revenue_usd": 200000.0,
-          "gross_profit_usd": 192372.9728,
-          "gross_margin": 0.9618648639999999
+          "monthly_requests": 3600000,
+          "total_cost_usd": 38262.1632,
+          "variable_cost_usd": 36762.1632,
+          "revenue_usd": 50000.0,
+          "gross_profit_usd": 11737.836799999997,
+          "gross_margin": 0.23475673599999994
         },
         {
-          "monthly_requests": 1292661,
-          "total_cost_usd": 14700.281845632002,
-          "variable_cost_usd": 13200.281845632002,
-          "revenue_usd": 430887.0,
-          "gross_profit_usd": 416186.718154368,
-          "gross_margin": 0.9658836728756449
+          "monthly_requests": 7755965,
+          "total_cost_usd": 80701.68086208001,
+          "variable_cost_usd": 79201.68086208001,
+          "revenue_usd": 107721.73611111111,
+          "gross_profit_usd": 27020.055249031095,
+          "gross_margin": 0.25083196970721744
         },
         {
-          "monthly_requests": 2784953,
-          "total_cost_usd": 29939.137969536005,
-          "variable_cost_usd": 28439.137969536005,
-          "revenue_usd": 928317.6666666666,
-          "gross_profit_usd": 898378.5286971306,
-          "gross_margin": 0.9677490378083192
+          "monthly_requests": 16709720,
+          "total_cost_usd": 172134.84824064,
+          "variable_cost_usd": 170634.84824064,
+          "revenue_usd": 232079.44444444444,
+          "gross_profit_usd": 59944.59620380442,
+          "gross_margin": 0.25829343200687493
         },
         {
-          "monthly_requests": 6000000,
-          "total_cost_usd": 62770.272000000004,
-          "variable_cost_usd": 61270.272000000004,
-          "revenue_usd": 2000000.0,
-          "gross_profit_usd": 1937229.728,
-          "gross_margin": 0.968614864
+          "monthly_requests": 36000000,
+          "total_cost_usd": 369121.63200000004,
+          "variable_cost_usd": 367621.63200000004,
+          "revenue_usd": 500000.0,
+          "gross_profit_usd": 130878.36799999996,
+          "gross_margin": 0.26175673599999993
         }
       ],
       "plan_comparison": [
@@ -355,16 +1389,16 @@
             "kind": "per_request",
             "name": "Per usage",
             "failure_mode": "Revenue is unforecastable and buyers hate it. Procurement cannot approve an unbounded line item, so enterprise deals stall; and because margin is constant, you have no incentive to make the feature efficient.",
-            "price_per_request_usd": 0.3333333333333333
+            "price_per_request_usd": 0.013888888888888888
           },
-          "margin": 0.8943648639999999,
-          "margin_at_3x_usage": 0.944364864,
-          "revenue_at_3x_usage": 60000.0,
+          "margin": -0.035243264000000094,
+          "margin_at_3x_usage": 0.16475673599999985,
+          "revenue_at_3x_usage": 15000.0,
           "break_even": {
             "reachable": true,
-            "monthly_requests": 4642.214884322442,
-            "contribution_per_request_usd": 0.32312162133333333,
-            "reason": "$1,500/mo of fixed cost divided by $0.323122 of contribution per request."
+            "monthly_requests": 407921.6326341176,
+            "contribution_per_request_usd": 0.003677176888888887,
+            "reason": "$1,500/mo of fixed cost divided by $0.003677 of contribution per request."
           }
         },
         {
@@ -372,17 +1406,17 @@
             "kind": "per_seat",
             "name": "Per seat",
             "failure_mode": "Your best customers lose you the most money. Revenue is flat per seat while cost scales with usage, so the power users who prove the product works are the ones destroying the margin \u2014 and you cannot see it in aggregate because light users subsidise them until they don't.",
-            "price_per_seat_month_usd": 4.0,
-            "requests_per_seat_month": 12
+            "price_per_seat_month_usd": 1.0,
+            "requests_per_seat_month": 72
           },
-          "margin": 0.8943648639999999,
-          "margin_at_3x_usage": 0.833094592,
-          "revenue_at_3x_usage": 20000.0,
+          "margin": -0.035243264000000094,
+          "margin_at_3x_usage": -1.5057297920000003,
+          "revenue_at_3x_usage": 5000.0,
           "break_even": {
             "reachable": true,
-            "monthly_requests": 4642.214884322442,
-            "contribution_per_request_usd": 0.32312162133333333,
-            "reason": "$1,500/mo of fixed cost divided by $0.323122 of contribution per request."
+            "monthly_requests": 407921.6326341176,
+            "contribution_per_request_usd": 0.003677176888888887,
+            "reason": "$1,500/mo of fixed cost divided by $0.003677 of contribution per request."
           }
         },
         {
@@ -392,23 +1426,23 @@
             "failure_mode": "Inside a tier the marginal request earns nothing, so a customer parked just under a tier ceiling has the same economics as a per-seat customer. Tiers only work if the overage rate is real and you are willing to enforce it \u2014 a tier ceiling nobody is ever billed past is a flat fee.",
             "tiers": [
               [
-                30000.0,
-                12000.0
+                180000.0,
+                3000.0
               ],
               [
-                60000,
-                20000.0
+                360000,
+                5000.0
               ],
               [
-                120000,
-                36000.0
+                720000,
+                9000.0
               ]
             ],
-            "overage_per_request_usd": 0.3333333333333333
+            "overage_per_request_usd": 0.013888888888888888
           },
-          "margin": 0.8943648639999999,
-          "margin_at_3x_usage": 0.9403909257142856,
-          "revenue_at_3x_usage": 56000.0,
+          "margin": -0.035243264000000094,
+          "margin_at_3x_usage": 0.1050965028571427,
+          "revenue_at_3x_usage": 14000.0,
           "break_even": {
             "reachable": true,
             "monthly_requests": 0.0,
@@ -421,1048 +1455,19 @@
             "kind": "freemium",
             "name": "Freemium",
             "failure_mode": "The free tier is a variable cost with no revenue attached, and unlike storage or bandwidth it does not get cheaper at scale. At a 3% conversion rate, 97 users' worth of inference is funded by three subscriptions \u2014 which only works if the free tier is capped hard enough that a free user cannot cost more than a paid one earns.",
-            "free_requests_per_user_month": 12,
-            "requests_per_user_month": 12,
-            "paid_price_per_user_month_usd": 133.33333333333334,
+            "free_requests_per_user_month": 72,
+            "requests_per_user_month": 72,
+            "paid_price_per_user_month_usd": 33.333333333333336,
             "conversion_rate": 0.03
           },
-          "margin": 0.8943648639999999,
-          "margin_at_3x_usage": 0.833094592,
-          "revenue_at_3x_usage": 20000.0,
-          "break_even": {
-            "reachable": true,
-            "monthly_requests": 4642.214884322442,
-            "contribution_per_request_usd": 0.32312162133333333,
-            "reason": "$1,500/mo of fixed cost divided by $0.323122 of contribution per request."
-          }
-        }
-      ]
-    },
-    {
-      "id": "internal-rag-200",
-      "name": "Internal RAG assistant, 200 employees",
-      "question": "IT charges departments $6 per employee per month for the internal assistant. Does the chargeback cover the assistant?",
-      "assumptions": [
-        "200 employees averaging 60 questions a month (12,000 requests).",
-        "Everything goes to Sonnet because nobody set up routing \u2014 the honest default for an internal tool with no cost owner. This is the always-best baseline, and it is what most internal assistants actually do.",
-        "Only 30% cache hits: eight retrieved chunks change every question, so only the instruction preamble is cacheable.",
-        "Chargeback is set at $6 by analogy with other internal SaaS seats, which is exactly the mistake \u2014 a seat price copied from a tool whose cost does not scale with usage."
-      ],
-      "fixed_cost_note": "Managed vector database, nightly ingestion pipeline, and tracing. Real money that has nothing to do with tokens, and the reason this scenario has a break-even point at all.",
-      "archetype": {
-        "id": "rag_assistant",
-        "name": "RAG assistant",
-        "input_tokens": 6500,
-        "output_tokens": 500,
-        "cacheable_share": 0.25,
-        "retry_rate": 0.03,
-        "requests_per_user_month": 60,
-        "assumption": "Eight retrieved chunks of ~600 tokens each stuffed into a ~1,600-token instruction and citation-format preamble. Retrieval is the whole cost story: only the preamble caches, so the cacheable share is low and the input is large. This is the archetype where cache-rate optimism does the least good and context-window discipline does the most."
-      },
-      "workload": {
-        "monthly_requests": 12000,
-        "input_tokens": 6500,
-        "output_tokens": 500,
-        "cacheable_share": 0.25,
-        "cache_hit_rate": 0.3,
-        "retry_rate": 0.03,
-        "model_mix": {
-          "claude-sonnet-5": 1.0
-        },
-        "routing": "always_best",
-        "fixed_monthly_usd": 900
-      },
-      "economics": {
-        "monthly_requests": 12000,
-        "routing": "always_best",
-        "plan": {
-          "kind": "per_seat",
-          "name": "Per seat",
-          "failure_mode": "Your best customers lose you the most money. Revenue is flat per seat while cost scales with usage, so the power users who prove the product works are the ones destroying the margin \u2014 and you cannot see it in aggregate because light users subsidise them until they don't.",
-          "price_per_seat_month_usd": 6.0,
-          "requests_per_seat_month": 60
-        },
-        "cost": {
-          "cost_per_request_usd": 0.027332981250000003,
-          "cost_per_1k_requests_usd": 27.332981250000003,
-          "variable_monthly_usd": 327.99577500000004,
-          "fixed_monthly_usd": 900,
-          "total_monthly_usd": 1227.995775,
-          "by_model": {
-            "claude-sonnet-5": 0.02733298
-          },
-          "retry_overhead_usd": 0.0007961062500000012,
-          "cache_savings_usd": 0.00173233125,
-          "blended_input_per_1m": 3.0,
-          "blended_output_per_1m": 15.0
-        },
-        "monthly_revenue_usd": 1200.0,
-        "gross_profit_usd": -27.995775000000094,
-        "gross_margin": -0.023329812500000078,
-        "contribution_margin": 0.7266701874999999,
-        "break_even": {
-          "reachable": true,
-          "monthly_requests": 12385.261092054914,
-          "contribution_per_request_usd": 0.07266701875,
-          "reason": "$900/mo of fixed cost divided by $0.072667 of contribution per request."
-        },
-        "verdict": "Losing $28/mo. Revenue of $1,200 does not cover $1,228 of cost. $900/mo of fixed cost divided by $0.072667 of contribution per request."
-      },
-      "customer": {
-        "requests_per_customer_month": 60,
-        "revenue_per_customer_month_usd": 6.0,
-        "cost_per_customer_month_usd": 1.6399788750000002,
-        "contribution_per_customer_month_usd": 4.360021124999999,
-        "contribution_margin": 0.7266701874999999,
-        "cac_usd": null,
-        "payback_months": null,
-        "payback_note": "No CAC supplied."
-      },
-      "sensitivity": {
-        "delta": 0.2,
-        "base_margin": -0.023329812500000078,
-        "dominant": "monthly_requests",
-        "impacts": [
-          {
-            "lever": "monthly_requests",
-            "label": "Traffic forecast",
-            "base_value": 12000.0,
-            "low_value": 9600.0,
-            "high_value": 14400.0,
-            "margin_low": -0.2108298125,
-            "margin_high": 0.10167018750000002,
-            "swing": 0.3125
-          },
-          {
-            "lever": "price_multiplier",
-            "label": "Model price tier",
-            "base_value": 1.0,
-            "low_value": 0.8,
-            "high_value": 1.2,
-            "margin_low": 0.031336150000000014,
-            "margin_high": -0.07799577499999998,
-            "swing": 0.109331925
-          },
-          {
-            "lever": "input_tokens",
-            "label": "Prompt size",
-            "base_value": 6500.0,
-            "low_value": 5200.0,
-            "high_value": 7800.0,
-            "margin_low": 0.015886150000000043,
-            "margin_high": -0.06254577500000001,
-            "swing": 0.07843192500000006
-          },
-          {
-            "lever": "output_tokens",
-            "label": "Response length",
-            "base_value": 500.0,
-            "low_value": 400.0,
-            "high_value": 600.0,
-            "margin_low": -0.00787981249999992,
-            "margin_high": -0.038779812500000045,
-            "swing": 0.030900000000000125
-          },
-          {
-            "lever": "cache_hit_rate",
-            "label": "Prompt-cache hit rate",
-            "base_value": 0.3,
-            "low_value": 0.24,
-            "high_value": 0.36,
-            "margin_low": -0.026794474999999995,
-            "margin_high": -0.01986514999999997,
-            "swing": 0.006929325000000024
-          },
-          {
-            "lever": "retry_rate",
-            "label": "Retry rate",
-            "base_value": 0.03,
-            "low_value": 0.024,
-            "high_value": 0.036,
-            "margin_low": -0.021737599999999968,
-            "margin_high": -0.024922025,
-            "swing": 0.0031844250000000324
-          }
-        ]
-      },
-      "sweep": [
-        {
-          "monthly_requests": 120,
-          "total_cost_usd": 903.27995775,
-          "variable_cost_usd": 3.2799577500000003,
-          "revenue_usd": 12.0,
-          "gross_profit_usd": -891.27995775,
-          "gross_margin": -74.2733298125
-        },
-        {
-          "monthly_requests": 259,
-          "total_cost_usd": 907.07924214375,
-          "variable_cost_usd": 7.079242143750001,
-          "revenue_usd": 25.9,
-          "gross_profit_usd": -881.17924214375,
-          "gross_margin": -34.02236456153475
-        },
-        {
-          "monthly_requests": 557,
-          "total_cost_usd": 915.22447055625,
-          "variable_cost_usd": 15.224470556250001,
-          "revenue_usd": 55.7,
-          "gross_profit_usd": -859.52447055625,
-          "gross_margin": -15.43131904050718
-        },
-        {
-          "monthly_requests": 1200,
-          "total_cost_usd": 932.7995775,
-          "variable_cost_usd": 32.799577500000005,
-          "revenue_usd": 120.0,
-          "gross_profit_usd": -812.7995775,
-          "gross_margin": -6.7733298125
-        },
-        {
-          "monthly_requests": 2585,
-          "total_cost_usd": 970.6557565312501,
-          "variable_cost_usd": 70.65575653125,
-          "revenue_usd": 258.5,
-          "gross_profit_usd": -712.1557565312501,
-          "gross_margin": -2.754954570720503
-        },
-        {
-          "monthly_requests": 5570,
-          "total_cost_usd": 1052.2447055625,
-          "variable_cost_usd": 152.2447055625,
-          "revenue_usd": 557.0,
-          "gross_profit_usd": -495.24470556250003,
-          "gross_margin": -0.8891287353007182
-        },
-        {
-          "monthly_requests": 12000,
-          "total_cost_usd": 1227.995775,
-          "variable_cost_usd": 327.99577500000004,
-          "revenue_usd": 1200.0,
-          "gross_profit_usd": -27.995775000000094,
-          "gross_margin": -0.023329812500000078
-        },
-        {
-          "monthly_requests": 25853,
-          "total_cost_usd": 1606.6395642562502,
-          "variable_cost_usd": 706.6395642562501,
-          "revenue_usd": 2585.3,
-          "gross_profit_usd": 978.66043574375,
-          "gross_margin": 0.3785481126924341
-        },
-        {
-          "monthly_requests": 55699,
-          "total_cost_usd": 2422.41972264375,
-          "variable_cost_usd": 1522.4197226437502,
-          "revenue_usd": 5569.900000000001,
-          "gross_profit_usd": 3147.4802773562506,
-          "gross_margin": 0.5650873942721144
-        },
-        {
-          "monthly_requests": 120000,
-          "total_cost_usd": 4179.9577500000005,
-          "variable_cost_usd": 3279.9577500000005,
-          "revenue_usd": 12000.0,
-          "gross_profit_usd": 7820.0422499999995,
-          "gross_margin": 0.6516701874999999
-        },
-        {
-          "monthly_requests": 258532,
-          "total_cost_usd": 7966.450308525001,
-          "variable_cost_usd": 7066.450308525001,
-          "revenue_usd": 25853.2,
-          "gross_profit_usd": 17886.749691475,
-          "gross_margin": 0.6918582493260023
-        },
-        {
-          "monthly_requests": 556991,
-          "total_cost_usd": 16124.224559418752,
-          "variable_cost_usd": 15224.224559418752,
-          "revenue_usd": 55699.09999999999,
-          "gross_profit_usd": 39574.875440581236,
-          "gross_margin": 0.7105119371871582
-        },
-        {
-          "monthly_requests": 1200000,
-          "total_cost_usd": 33699.57750000001,
-          "variable_cost_usd": 32799.57750000001,
-          "revenue_usd": 120000.0,
-          "gross_profit_usd": 86300.42249999999,
-          "gross_margin": 0.7191701874999998
-        }
-      ],
-      "plan_comparison": [
-        {
-          "plan": {
-            "kind": "per_request",
-            "name": "Per usage",
-            "failure_mode": "Revenue is unforecastable and buyers hate it. Procurement cannot approve an unbounded line item, so enterprise deals stall; and because margin is constant, you have no incentive to make the feature efficient.",
-            "price_per_request_usd": 0.1
-          },
-          "margin": -0.023329812500000078,
-          "margin_at_3x_usage": 0.4766701875,
-          "revenue_at_3x_usage": 3600.0,
-          "break_even": {
-            "reachable": true,
-            "monthly_requests": 12385.261092054914,
-            "contribution_per_request_usd": 0.07266701875,
-            "reason": "$900/mo of fixed cost divided by $0.072667 of contribution per request."
-          }
-        },
-        {
-          "plan": {
-            "kind": "per_seat",
-            "name": "Per seat",
-            "failure_mode": "Your best customers lose you the most money. Revenue is flat per seat while cost scales with usage, so the power users who prove the product works are the ones destroying the margin \u2014 and you cannot see it in aggregate because light users subsidise them until they don't.",
-            "price_per_seat_month_usd": 6.0,
-            "requests_per_seat_month": 60
-          },
-          "margin": -0.023329812500000078,
-          "margin_at_3x_usage": -0.5699894375000001,
-          "revenue_at_3x_usage": 1200.0,
-          "break_even": {
-            "reachable": true,
-            "monthly_requests": 12385.261092054914,
-            "contribution_per_request_usd": 0.07266701875,
-            "reason": "$900/mo of fixed cost divided by $0.072667 of contribution per request."
-          }
-        },
-        {
-          "plan": {
-            "kind": "tiered",
-            "name": "Tiered with overage",
-            "failure_mode": "Inside a tier the marginal request earns nothing, so a customer parked just under a tier ceiling has the same economics as a per-seat customer. Tiers only work if the overage rate is real and you are willing to enforce it \u2014 a tier ceiling nobody is ever billed past is a flat fee.",
-            "tiers": [
-              [
-                6000.0,
-                720.0
-              ],
-              [
-                12000,
-                1200.0
-              ],
-              [
-                24000,
-                2160.0
-              ]
-            ],
-            "overage_per_request_usd": 0.1
-          },
-          "margin": -0.023329812500000078,
-          "margin_at_3x_usage": 0.43928948660714284,
-          "revenue_at_3x_usage": 3360.0,
-          "break_even": {
-            "reachable": true,
-            "monthly_requests": 6000.000000000001,
-            "contribution_per_request_usd": -0.027332981250000003,
-            "reason": "First volume at which revenue covers $900/mo of fixed cost plus tokens. Revenue is stepped, so profit is not monotonic \u2014 above a tier ceiling it can fall again until overage billing catches up."
-          }
-        },
-        {
-          "plan": {
-            "kind": "freemium",
-            "name": "Freemium",
-            "failure_mode": "The free tier is a variable cost with no revenue attached, and unlike storage or bandwidth it does not get cheaper at scale. At a 3% conversion rate, 97 users' worth of inference is funded by three subscriptions \u2014 which only works if the free tier is capped hard enough that a free user cannot cost more than a paid one earns.",
-            "free_requests_per_user_month": 60,
-            "requests_per_user_month": 60,
-            "paid_price_per_user_month_usd": 200.0,
-            "conversion_rate": 0.03
-          },
-          "margin": -0.023329812500000078,
-          "margin_at_3x_usage": -0.5699894375000001,
-          "revenue_at_3x_usage": 1200.0,
-          "break_even": {
-            "reachable": true,
-            "monthly_requests": 12385.261092054914,
-            "contribution_per_request_usd": 0.07266701875,
-            "reason": "$900/mo of fixed cost divided by $0.072667 of contribution per request."
-          }
-        }
-      ]
-    },
-    {
-      "id": "batch-grading-100k",
-      "name": "Batch grading, 100,000 essays a term",
-      "question": "An exam board pays 5 cents an essay for first-pass marking. At 100,000 essays in a marking window, does that work?",
-      "assumptions": [
-        "The whole term's marking lands in one window, so monthly volume equals term volume. Cost is the same either way; cash flow is not.",
-        "85% cache hit rate \u2014 a single rubric across the entire cohort is the best-case caching scenario that exists in this product category.",
-        "Only 15% of scripts escalate to Sonnet (borderline grades and flagged anomalies). Raising that escalation rate is the main margin risk.",
-        "5 cents an essay is benchmarked against human first-pass marking at roughly $2 to $4 a script, so the buyer's alternative is 40x dearer."
-      ],
-      "fixed_cost_note": "Batch orchestration, retry queue, results warehouse, and the human moderation sampling that makes the output defensible.",
-      "archetype": {
-        "id": "doc_grader",
-        "name": "Document grader",
-        "input_tokens": 3200,
-        "output_tokens": 700,
-        "cacheable_share": 0.35,
-        "retry_rate": 0.05,
-        "requests_per_user_month": 120,
-        "assumption": "An essay or document scored against a rubric: ~1,100 tokens of rubric and few-shot exemplars (stable, cacheable) plus a ~2,100-token submission (never cacheable). Output is structured feedback plus per-criterion scores. The 5% retry rate is the JSON-schema failure rate this class of task shows in practice \u2014 a malformed score block has to be re-asked, and that retry costs a full second call, not a partial one."
-      },
-      "workload": {
-        "monthly_requests": 100000,
-        "input_tokens": 3200,
-        "output_tokens": 700,
-        "cacheable_share": 0.35,
-        "cache_hit_rate": 0.85,
-        "retry_rate": 0.05,
-        "model_mix": {
-          "claude-haiku-4-5": 0.85,
-          "claude-sonnet-5": 0.15
-        },
-        "routing": "quality_bar",
-        "fixed_monthly_usd": 2500
-      },
-      "economics": {
-        "monthly_requests": 100000,
-        "routing": "quality_bar",
-        "plan": {
-          "kind": "per_request",
-          "name": "Per usage",
-          "failure_mode": "Revenue is unforecastable and buyers hate it. Procurement cannot approve an unbounded line item, so enterprise deals stall; and because margin is constant, you have no incentive to make the feature efficient.",
-          "price_per_request_usd": 0.05
-        },
-        "cost": {
-          "cost_per_request_usd": 0.008033298,
-          "cost_per_1k_requests_usd": 8.033298,
-          "variable_monthly_usd": 803.3298,
-          "fixed_monthly_usd": 2500,
-          "total_monthly_usd": 3303.3298,
-          "by_model": {
-            "claude-haiku-4-5": 0.00525254,
-            "claude-sonnet-5": 0.00278076
-          },
-          "retry_overhead_usd": 0.000382538,
-          "cache_savings_usd": 0.0014944020000000006,
-          "blended_input_per_1m": 1.2999999999999998,
-          "blended_output_per_1m": 6.5
-        },
-        "monthly_revenue_usd": 5000.0,
-        "gross_profit_usd": 1696.6702,
-        "gross_margin": 0.33933404,
-        "contribution_margin": 0.8393340400000001,
-        "break_even": {
-          "reachable": true,
-          "monthly_requests": 59571.03801008714,
-          "contribution_per_request_usd": 0.041966702,
-          "reason": "$2,500/mo of fixed cost divided by $0.041967 of contribution per request."
-        },
-        "verdict": "Making $1,697/mo at a 34% gross margin ($0.00803 cost per request)."
-      },
-      "customer": {
-        "requests_per_customer_month": 100000,
-        "revenue_per_customer_month_usd": 5000.0,
-        "cost_per_customer_month_usd": 803.3298,
-        "contribution_per_customer_month_usd": 4196.6702000000005,
-        "contribution_margin": 0.8393340400000001,
-        "cac_usd": 30000,
-        "payback_months": 7.148524561210456,
-        "payback_note": "$30,000 CAC recovered after 7.1 months of contribution."
-      },
-      "sensitivity": {
-        "delta": 0.2,
-        "base_margin": 0.33933404,
-        "dominant": "monthly_requests",
-        "impacts": [
-          {
-            "lever": "monthly_requests",
-            "label": "Traffic forecast",
-            "base_value": 100000.0,
-            "low_value": 80000.0,
-            "high_value": 120000.0,
-            "margin_low": 0.21433403999999995,
-            "margin_high": 0.4226673733333334,
-            "swing": 0.20833333333333343
-          },
-          {
-            "lever": "price_multiplier",
-            "label": "Model price tier",
-            "base_value": 1.0,
-            "low_value": 0.8,
-            "high_value": 1.2,
-            "margin_low": 0.371467232,
-            "margin_high": 0.307200848,
-            "swing": 0.06426638399999995
-          },
-          {
-            "lever": "output_tokens",
-            "label": "Response length",
-            "base_value": 700.0,
-            "low_value": 560.0,
-            "high_value": 840.0,
-            "margin_low": 0.35844403999999996,
-            "margin_high": 0.32022404,
-            "swing": 0.038219999999999976
-          },
-          {
-            "lever": "input_tokens",
-            "label": "Prompt size",
-            "base_value": 3200.0,
-            "low_value": 2560.0,
-            "high_value": 3840.0,
-            "margin_low": 0.352357232,
-            "margin_high": 0.326310848,
-            "swing": 0.026046384000000034
-          },
-          {
-            "lever": "cache_hit_rate",
-            "label": "Prompt-cache hit rate",
-            "base_value": 0.85,
-            "low_value": 0.68,
-            "high_value": 1.0,
-            "margin_low": 0.33335643200000004,
-            "margin_high": 0.3446084,
-            "swing": 0.011251967999999946
-          },
-          {
-            "lever": "retry_rate",
-            "label": "Retry rate",
-            "base_value": 0.05,
-            "low_value": 0.04000000000000001,
-            "high_value": 0.06,
-            "margin_low": 0.340864192,
-            "margin_high": 0.337803888,
-            "swing": 0.0030603040000000137
-          }
-        ]
-      },
-      "sweep": [
-        {
-          "monthly_requests": 1000,
-          "total_cost_usd": 2508.033298,
-          "variable_cost_usd": 8.033298,
-          "revenue_usd": 50.0,
-          "gross_profit_usd": -2458.033298,
-          "gross_margin": -49.160665959999996
-        },
-        {
-          "monthly_requests": 2154,
-          "total_cost_usd": 2517.303723892,
-          "variable_cost_usd": 17.303723891999997,
-          "revenue_usd": 107.7,
-          "gross_profit_usd": -2409.6037238920003,
-          "gross_margin": -22.373293629452185
-        },
-        {
-          "monthly_requests": 4642,
-          "total_cost_usd": 2537.290569316,
-          "variable_cost_usd": 37.290569315999996,
-          "revenue_usd": 232.10000000000002,
-          "gross_profit_usd": -2305.190569316,
-          "gross_margin": -9.93188526202499
-        },
-        {
-          "monthly_requests": 10000,
-          "total_cost_usd": 2580.33298,
-          "variable_cost_usd": 80.33297999999999,
-          "revenue_usd": 500.0,
-          "gross_profit_usd": -2080.33298,
-          "gross_margin": -4.16066596
-        },
-        {
-          "monthly_requests": 21544,
-          "total_cost_usd": 2673.069372112,
-          "variable_cost_usd": 173.069372112,
-          "revenue_usd": 1077.2,
-          "gross_profit_usd": -1595.869372112,
-          "gross_margin": -1.4814977461121426
-        },
-        {
-          "monthly_requests": 46416,
-          "total_cost_usd": 2872.873559968,
-          "variable_cost_usd": 372.873559968,
-          "revenue_usd": 2320.8,
-          "gross_profit_usd": -552.0735599679997,
-          "gross_margin": -0.23788071353326423
-        },
-        {
-          "monthly_requests": 100000,
-          "total_cost_usd": 3303.3298,
-          "variable_cost_usd": 803.3298,
-          "revenue_usd": 5000.0,
-          "gross_profit_usd": 1696.6702,
-          "gross_margin": 0.33933404
-        },
-        {
-          "monthly_requests": 215443,
-          "total_cost_usd": 4230.717821014,
-          "variable_cost_usd": 1730.7178210139998,
-          "revenue_usd": 10772.150000000001,
-          "gross_profit_usd": 6541.432178986001,
-          "gross_margin": 0.6072540930998919
-        },
-        {
-          "monthly_requests": 464159,
-          "total_cost_usd": 6228.727566382,
-          "variable_cost_usd": 3728.7275663819996,
-          "revenue_usd": 23207.95,
-          "gross_profit_usd": 16979.222433618,
-          "gross_margin": 0.7316123325678485
-        },
-        {
-          "monthly_requests": 1000000,
-          "total_cost_usd": 10533.297999999999,
-          "variable_cost_usd": 8033.298,
-          "revenue_usd": 50000.0,
-          "gross_profit_usd": 39466.702000000005,
-          "gross_margin": 0.7893340400000001
-        },
-        {
-          "monthly_requests": 2154435,
-          "total_cost_usd": 19807.21837663,
-          "variable_cost_usd": 17307.21837663,
-          "revenue_usd": 107721.75,
-          "gross_profit_usd": 87914.53162337,
-          "gross_margin": 0.8161260991709659
-        },
-        {
-          "monthly_requests": 4641589,
-          "total_cost_usd": 39787.267630522,
-          "variable_cost_usd": 37287.267630522,
-          "revenue_usd": 232079.45,
-          "gross_profit_usd": 192292.18236947802,
-          "gross_margin": 0.8285618669359911
-        },
-        {
-          "monthly_requests": 10000000,
-          "total_cost_usd": 82832.98,
-          "variable_cost_usd": 80332.98,
-          "revenue_usd": 500000.0,
-          "gross_profit_usd": 417167.02,
-          "gross_margin": 0.83433404
-        }
-      ],
-      "plan_comparison": [
-        {
-          "plan": {
-            "kind": "per_request",
-            "name": "Per usage",
-            "failure_mode": "Revenue is unforecastable and buyers hate it. Procurement cannot approve an unbounded line item, so enterprise deals stall; and because margin is constant, you have no incentive to make the feature efficient.",
-            "price_per_request_usd": 0.05
-          },
-          "margin": 0.33933404,
-          "margin_at_3x_usage": 0.6726673733333333,
-          "revenue_at_3x_usage": 15000.0,
-          "break_even": {
-            "reachable": true,
-            "monthly_requests": 59571.03801008714,
-            "contribution_per_request_usd": 0.041966702,
-            "reason": "$2,500/mo of fixed cost divided by $0.041967 of contribution per request."
-          }
-        },
-        {
-          "plan": {
-            "kind": "per_seat",
-            "name": "Per seat",
-            "failure_mode": "Your best customers lose you the most money. Revenue is flat per seat while cost scales with usage, so the power users who prove the product works are the ones destroying the margin \u2014 and you cannot see it in aggregate because light users subsidise them until they don't.",
-            "price_per_seat_month_usd": 5000.0,
-            "requests_per_seat_month": 100000
-          },
-          "margin": 0.33933404,
-          "margin_at_3x_usage": 0.018002119999999924,
+          "margin": -0.035243264000000094,
+          "margin_at_3x_usage": -1.5057297920000003,
           "revenue_at_3x_usage": 5000.0,
           "break_even": {
             "reachable": true,
-            "monthly_requests": 59571.03801008714,
-            "contribution_per_request_usd": 0.041966702,
-            "reason": "$2,500/mo of fixed cost divided by $0.041967 of contribution per request."
-          }
-        },
-        {
-          "plan": {
-            "kind": "tiered",
-            "name": "Tiered with overage",
-            "failure_mode": "Inside a tier the marginal request earns nothing, so a customer parked just under a tier ceiling has the same economics as a per-seat customer. Tiers only work if the overage rate is real and you are willing to enforce it \u2014 a tier ceiling nobody is ever billed past is a flat fee.",
-            "tiers": [
-              [
-                50000.0,
-                3000.0
-              ],
-              [
-                100000,
-                5000.0
-              ],
-              [
-                200000,
-                9000.0
-              ]
-            ],
-            "overage_per_request_usd": 0.05
-          },
-          "margin": 0.33933404,
-          "margin_at_3x_usage": 0.6492864714285714,
-          "revenue_at_3x_usage": 14000.0,
-          "break_even": {
-            "reachable": true,
-            "monthly_requests": 0.0,
-            "contribution_per_request_usd": -0.008033298,
-            "reason": "Profitable at any volume: the plan's base fee already covers fixed cost."
-          }
-        },
-        {
-          "plan": {
-            "kind": "freemium",
-            "name": "Freemium",
-            "failure_mode": "The free tier is a variable cost with no revenue attached, and unlike storage or bandwidth it does not get cheaper at scale. At a 3% conversion rate, 97 users' worth of inference is funded by three subscriptions \u2014 which only works if the free tier is capped hard enough that a free user cannot cost more than a paid one earns.",
-            "free_requests_per_user_month": 100000,
-            "requests_per_user_month": 100000,
-            "paid_price_per_user_month_usd": 166666.6666666667,
-            "conversion_rate": 0.03
-          },
-          "margin": 0.33933404,
-          "margin_at_3x_usage": 0.018002119999999924,
-          "revenue_at_3x_usage": 5000.0,
-          "break_even": {
-            "reachable": true,
-            "monthly_requests": 59571.03801008714,
-            "contribution_per_request_usd": 0.041966702,
-            "reason": "$2,500/mo of fixed cost divided by $0.041967 of contribution per request."
-          }
-        }
-      ]
-    },
-    {
-      "id": "study-chatbot-freemium",
-      "name": "Study chatbot, freemium at 12,500 users",
-      "question": "A consumer study assistant on a 3% conversion rate and a $9 subscription. Does the free tier bankrupt it?",
-      "assumptions": [
-        "12,500 monthly active users at 40 messages each. Free and paid users are assumed to use it identically, which is generous to the model \u2014 paid users typically use more.",
-        "Every message goes to GPT-4o because the team shipped with the best model and never revisited it. This is the single most common and most expensive default in consumer AI.",
-        "80% cache hit rate on the system prompt and policy block, which is achievable and already assumed here \u2014 the cache is not the problem.",
-        "3% conversion is a healthy consumer rate. The scenario does not fail because conversion is bad."
-      ],
-      "fixed_cost_note": "Hosting, auth, and analytics for a consumer app.",
-      "archetype": {
-        "id": "chatbot",
-        "name": "Support chatbot",
-        "input_tokens": 1800,
-        "output_tokens": 350,
-        "cacheable_share": 0.55,
-        "retry_rate": 0.02,
-        "requests_per_user_month": 40,
-        "assumption": "A support assistant carrying a ~700-token system prompt and policy block, ~300 tokens of product context, and a rolling window of roughly three prior turns. The system prompt and policy are byte-identical every call, which is where the 55% cacheable share comes from; the conversation history is not, because it grows. Answers run 2-3 short paragraphs. Retries are rare because there is no output schema to violate."
-      },
-      "workload": {
-        "monthly_requests": 500000,
-        "input_tokens": 1800,
-        "output_tokens": 350,
-        "cacheable_share": 0.55,
-        "cache_hit_rate": 0.8,
-        "retry_rate": 0.02,
-        "model_mix": {
-          "gpt-4o": 1.0
-        },
-        "routing": "always_best",
-        "fixed_monthly_usd": 600
-      },
-      "economics": {
-        "monthly_requests": 500000,
-        "routing": "always_best",
-        "plan": {
-          "kind": "freemium",
-          "name": "Freemium",
-          "failure_mode": "The free tier is a variable cost with no revenue attached, and unlike storage or bandwidth it does not get cheaper at scale. At a 3% conversion rate, 97 users' worth of inference is funded by three subscriptions \u2014 which only works if the free tier is capped hard enough that a free user cannot cost more than a paid one earns.",
-          "free_requests_per_user_month": 40,
-          "requests_per_user_month": 40,
-          "paid_price_per_user_month_usd": 9.0,
-          "conversion_rate": 0.03
-        },
-        "cost": {
-          "cost_per_request_usd": 0.0071502,
-          "cost_per_1k_requests_usd": 7.1502,
-          "variable_monthly_usd": 3575.1,
-          "fixed_monthly_usd": 600,
-          "total_monthly_usd": 4175.1,
-          "by_model": {
-            "gpt-4o": 0.0071502
-          },
-          "retry_overhead_usd": 0.00014020000000000005,
-          "cache_savings_usd": 0.0010098000000000008,
-          "blended_input_per_1m": 2.5,
-          "blended_output_per_1m": 10.0
-        },
-        "monthly_revenue_usd": 3375.0,
-        "gross_profit_usd": -800.1000000000004,
-        "gross_margin": -0.2370666666666668,
-        "contribution_margin": -0.05928888888888886,
-        "break_even": {
-          "reachable": false,
-          "monthly_requests": null,
-          "contribution_per_request_usd": -0.000400199999999999,
-          "reason": "Never breaks even. Each request earns $0.006750 and costs $0.007150, so every additional request loses $0.000400. Volume makes this worse, not better \u2014 the price or the cost has to move."
-        },
-        "verdict": "Losing $800/mo. Revenue of $3,375 does not cover $4,175 of cost. Growth will not fix it: Never breaks even. Each request earns $0.006750 and costs $0.007150, so every additional request loses $0.000400. Volume makes this worse, not better \u2014 the price or the cost has to move."
-      },
-      "customer": {
-        "requests_per_customer_month": 40,
-        "revenue_per_customer_month_usd": 0.27,
-        "cost_per_customer_month_usd": 0.286008,
-        "contribution_per_customer_month_usd": -0.016007999999999967,
-        "contribution_margin": -0.05928888888888876,
-        "cac_usd": 12,
-        "payback_months": null,
-        "payback_note": "CAC never pays back: this customer's contribution is negative, so acquiring more of them increases the loss."
-      },
-      "sensitivity": {
-        "delta": 0.2,
-        "base_margin": -0.2370666666666668,
-        "dominant": "price_multiplier",
-        "impacts": [
-          {
-            "lever": "price_multiplier",
-            "label": "Model price tier",
-            "base_value": 1.0,
-            "low_value": 0.8,
-            "high_value": 1.2,
-            "margin_low": -0.025208888888888868,
-            "margin_high": -0.4489244444444444,
-            "swing": 0.4237155555555555
-          },
-          {
-            "lever": "input_tokens",
-            "label": "Prompt size",
-            "base_value": 1800.0,
-            "low_value": 1440.0,
-            "high_value": 2160.0,
-            "margin_low": -0.13098666666666678,
-            "margin_high": -0.34314666666666666,
-            "swing": 0.21215999999999988
-          },
-          {
-            "lever": "output_tokens",
-            "label": "Response length",
-            "base_value": 350.0,
-            "low_value": 280.0,
-            "high_value": 420.0,
-            "margin_low": -0.13128888888888887,
-            "margin_high": -0.34284444444444456,
-            "swing": 0.2115555555555557
-          },
-          {
-            "lever": "monthly_requests",
-            "label": "Traffic forecast",
-            "base_value": 500000.0,
-            "low_value": 400000.0,
-            "high_value": 600000.0,
-            "margin_low": -0.2815111111111111,
-            "margin_high": -0.207437037037037,
-            "swing": 0.0740740740740741
-          },
-          {
-            "lever": "cache_hit_rate",
-            "label": "Prompt-cache hit rate",
-            "base_value": 0.8,
-            "low_value": 0.6400000000000001,
-            "high_value": 0.96,
-            "margin_low": -0.26698666666666665,
-            "margin_high": -0.20714666666666676,
-            "swing": 0.05983999999999989
-          },
-          {
-            "lever": "retry_rate",
-            "label": "Retry rate",
-            "base_value": 0.02,
-            "low_value": 0.016,
-            "high_value": 0.024,
-            "margin_low": -0.23291259259259256,
-            "margin_high": -0.2412207407407407,
-            "swing": 0.008308148148148148
-          }
-        ]
-      },
-      "sweep": [
-        {
-          "monthly_requests": 5000,
-          "total_cost_usd": 635.751,
-          "variable_cost_usd": 35.751,
-          "revenue_usd": 33.75,
-          "gross_profit_usd": -602.001,
-          "gross_margin": -17.837066666666665
-        },
-        {
-          "monthly_requests": 10772,
-          "total_cost_usd": 677.0219544,
-          "variable_cost_usd": 77.0219544,
-          "revenue_usd": 72.71100000000001,
-          "gross_profit_usd": -604.3109544,
-          "gross_margin": -8.31113523950984
-        },
-        {
-          "monthly_requests": 23208,
-          "total_cost_usd": 765.9418416,
-          "variable_cost_usd": 165.9418416,
-          "revenue_usd": 156.65400000000002,
-          "gross_profit_usd": -609.2878416,
-          "gross_margin": -3.8893857903404947
-        },
-        {
-          "monthly_requests": 50000,
-          "total_cost_usd": 957.51,
-          "variable_cost_usd": 357.51,
-          "revenue_usd": 337.5,
-          "gross_profit_usd": -620.01,
-          "gross_margin": -1.8370666666666666
-        },
-        {
-          "monthly_requests": 107722,
-          "total_cost_usd": 1370.2338444,
-          "variable_cost_usd": 770.2338444,
-          "revenue_usd": 727.1235,
-          "gross_profit_usd": -643.1103443999999,
-          "gross_margin": -0.8844582033175931
-        },
-        {
-          "monthly_requests": 232079,
-          "total_cost_usd": 2259.4112658,
-          "variable_cost_usd": 1659.4112658,
-          "revenue_usd": 1566.53325,
-          "gross_profit_usd": -692.8780158,
-          "gross_margin": -0.4423002293759165
-        },
-        {
-          "monthly_requests": 500000,
-          "total_cost_usd": 4175.1,
-          "variable_cost_usd": 3575.1,
-          "revenue_usd": 3375.0,
-          "gross_profit_usd": -800.1000000000004,
-          "gross_margin": -0.2370666666666668
-        },
-        {
-          "monthly_requests": 1077217,
-          "total_cost_usd": 8302.3169934,
-          "variable_cost_usd": 7702.3169934,
-          "revenue_usd": 7271.214749999999,
-          "gross_profit_usd": -1031.1022434000006,
-          "gross_margin": -0.14180605013763356
-        },
-        {
-          "monthly_requests": 2320794,
-          "total_cost_usd": 17194.1412588,
-          "variable_cost_usd": 16594.1412588,
-          "revenue_usd": 15665.359499999999,
-          "gross_profit_usd": -1528.7817587999998,
-          "gross_margin": -0.09758995692374631
-        },
-        {
-          "monthly_requests": 5000000,
-          "total_cost_usd": 36351.0,
-          "variable_cost_usd": 35751.0,
-          "revenue_usd": 33750.0,
-          "gross_profit_usd": -2601.0,
-          "gross_margin": -0.07706666666666667
-        },
-        {
-          "monthly_requests": 10772173,
-          "total_cost_usd": 77623.1913846,
-          "variable_cost_usd": 77023.1913846,
-          "revenue_usd": 72712.16775,
-          "gross_profit_usd": -4911.023634600002,
-          "gross_margin": -0.06754060271569888
-        },
-        {
-          "monthly_requests": 23207944,
-          "total_cost_usd": 166541.4411888,
-          "variable_cost_usd": 165941.4411888,
-          "revenue_usd": 156653.62199999997,
-          "gross_profit_usd": -9887.81918880003,
-          "gross_margin": -0.06311899503223763
-        },
-        {
-          "monthly_requests": 50000000,
-          "total_cost_usd": 358110.0,
-          "variable_cost_usd": 357510.0,
-          "revenue_usd": 337500.0,
-          "gross_profit_usd": -20610.0,
-          "gross_margin": -0.061066666666666665
-        }
-      ],
-      "plan_comparison": [
-        {
-          "plan": {
-            "kind": "per_request",
-            "name": "Per usage",
-            "failure_mode": "Revenue is unforecastable and buyers hate it. Procurement cannot approve an unbounded line item, so enterprise deals stall; and because margin is constant, you have no incentive to make the feature efficient.",
-            "price_per_request_usd": 0.00675
-          },
-          "margin": -0.2370666666666668,
-          "margin_at_3x_usage": -0.11854814814814808,
-          "revenue_at_3x_usage": 10125.0,
-          "break_even": {
-            "reachable": false,
-            "monthly_requests": null,
-            "contribution_per_request_usd": -0.00040019999999999986,
-            "reason": "Never breaks even. Each request earns $0.006750 and costs $0.007150, so every additional request loses $0.000400. Volume makes this worse, not better \u2014 the price or the cost has to move."
-          }
-        },
-        {
-          "plan": {
-            "kind": "per_seat",
-            "name": "Per seat",
-            "failure_mode": "Your best customers lose you the most money. Revenue is flat per seat while cost scales with usage, so the power users who prove the product works are the ones destroying the margin \u2014 and you cannot see it in aggregate because light users subsidise them until they don't.",
-            "price_per_seat_month_usd": 0.27,
-            "requests_per_seat_month": 40
-          },
-          "margin": -0.2370666666666668,
-          "margin_at_3x_usage": -2.355644444444444,
-          "revenue_at_3x_usage": 3375.0,
-          "break_even": {
-            "reachable": false,
-            "monthly_requests": null,
-            "contribution_per_request_usd": -0.000400199999999999,
-            "reason": "Never breaks even. Each request earns $0.006750 and costs $0.007150, so every additional request loses $0.000400. Volume makes this worse, not better \u2014 the price or the cost has to move."
-          }
-        },
-        {
-          "plan": {
-            "kind": "tiered",
-            "name": "Tiered with overage",
-            "failure_mode": "Inside a tier the marginal request earns nothing, so a customer parked just under a tier ceiling has the same economics as a per-seat customer. Tiers only work if the overage rate is real and you are willing to enforce it \u2014 a tier ceiling nobody is ever billed past is a flat fee.",
-            "tiers": [
-              [
-                250000.0,
-                2025.0
-              ],
-              [
-                500000,
-                3375.0
-              ],
-              [
-                1000000,
-                6075.0
-              ]
-            ],
-            "overage_per_request_usd": 0.00675
-          },
-          "margin": -0.2370666666666668,
-          "margin_at_3x_usage": -0.19844444444444437,
-          "revenue_at_3x_usage": 9450.0,
-          "break_even": {
-            "reachable": true,
-            "monthly_requests": 0.0,
-            "contribution_per_request_usd": -0.0071502,
-            "reason": "Profitable at any volume: the plan's base fee already covers fixed cost."
-          }
-        },
-        {
-          "plan": {
-            "kind": "freemium",
-            "name": "Freemium",
-            "failure_mode": "The free tier is a variable cost with no revenue attached, and unlike storage or bandwidth it does not get cheaper at scale. At a 3% conversion rate, 97 users' worth of inference is funded by three subscriptions \u2014 which only works if the free tier is capped hard enough that a free user cannot cost more than a paid one earns.",
-            "free_requests_per_user_month": 40,
-            "requests_per_user_month": 40,
-            "paid_price_per_user_month_usd": 9.000000000000002,
-            "conversion_rate": 0.03
-          },
-          "margin": -0.23706666666666662,
-          "margin_at_3x_usage": -2.3556444444444438,
-          "revenue_at_3x_usage": 3375.0000000000005,
-          "break_even": {
-            "reachable": false,
-            "monthly_requests": null,
-            "contribution_per_request_usd": -0.000400199999999999,
-            "reason": "Never breaks even. Each request earns $0.006750 and costs $0.007150, so every additional request loses $0.000400. Volume makes this worse, not better \u2014 the price or the cost has to move."
+            "monthly_requests": 407921.6326341176,
+            "contribution_per_request_usd": 0.003677176888888887,
+            "reason": "$1,500/mo of fixed cost divided by $0.003677 of contribution per request."
           }
         }
       ]

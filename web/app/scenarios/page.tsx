@@ -18,6 +18,7 @@ function Scenario({ s }: { s: ScenarioData }) {
     <article className="surface scenario">
       <div style={{ display: "flex", justifyContent: "space-between", gap: 16, alignItems: "start" }}>
         <div>
+          <p className="industry-tag eyebrow">{s.industry}</p>
           <h3 className="display">{s.name}</h3>
           <p className="eyebrow" style={{ color: "var(--ink-soft)" }}>
             {s.archetype.name} · {num(s.workload.monthly_requests)} requests/mo ·{" "}
@@ -162,16 +163,21 @@ export default function ScenariosPage() {
 
       <main>
         <div className="col hero">
-          <p className="eyebrow">Four real pricing questions, with the assumptions written down</p>
+          <p className="eyebrow">
+            {scenarios.length} industries, {scenarios.length} different economic conclusions
+          </p>
           <h1 className="display">
             Worked<span className="volt"> scenarios</span>
           </h1>
           <blockquote className="thesis">
-            {losers.length} of these {scenarios.length} lose money at their stated price.
+            {losers.length} of these {scenarios.length} lose money at their stated price, for{" "}
+            {losers.length} completely different reasons.
             <cite>
               They are published anyway. A pricing model that only produces flattering
-              answers is not a model, it is a brochure — and the two losses here are the
-              most useful output this tool has.
+              answers is a brochure, not a model. Each scenario below is decided by a
+              different thing — the price of human labour, a compliance floor, the model
+              you route to, or the month the deadlines land in — because the useful skill
+              is telling which one you are in.
             </cite>
           </blockquote>
         </div>
@@ -253,8 +259,9 @@ export default function ScenariosPage() {
                 attached, and unlike storage or bandwidth it does not get cheaper at scale. At
                 a 3% conversion rate, 97 users&apos; worth of inference is funded by three
                 subscriptions — which only works if a free user cannot cost more than a paid
-                one earns. The study-chatbot scenario above fails on exactly this, and not
-                because its conversion rate is bad.
+                one earns. Note what that means for the clinic above: a free tier on a product
+                with an $8,000 compliance floor is not a marketing cost, it is a second
+                unfunded deployment.
               </p>
             </div>
 

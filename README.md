@@ -23,40 +23,60 @@ each with its failure mode stated.
 ```bash
 uv venv -q --python 3.12 && uv pip install -q -e ".[dev]"   # pulls evalkit from GitHub
 pricelab archetypes                        # the four token profiles and their assumptions
-pricelab simulate study-chatbot-freemium   # full economics for one worked scenario
-pricelab sweep batch-grading-100k          # cost, revenue and margin across volumes
-pricelab sensitivity internal-rag-200      # which input moves gross margin most
-pricelab compare essay-feedback-5k         # four pricing models at matched revenue
+pricelab simulate clinic-documentation-20  # full economics for one worked scenario
+pricelab sweep retail-location-attributes  # cost, revenue and margin across volumes
+pricelab sensitivity bank-dispute-deflection  # which input moves gross margin most
+pricelab compare essay-feedback-peak       # four pricing models at matched revenue
 pricelab export                            # bundle + parity fixture for the web app
-pytest tests/ -q                           # 43 tests
+pytest tests/ -q                           # 46 tests
 ```
 
 ## Headline findings
 
-All four scenarios ship with their assumptions stated in `data/scenarios.yaml`. **Two of
-the four lose money at their stated price.** They are published anyway — a pricing model
-that only produces flattering answers is a brochure, not a model.
+Four scenarios across four industries, each landing on a **different** economic
+conclusion — the useful skill is telling which situation you are in. All assumptions are
+stated in `data/scenarios.yaml`. **Two of the four lose money at their stated price, for
+two completely different reasons.** They are published anyway; a pricing model that only
+produces flattering answers is a brochure, not a model.
 
-| Scenario | Cost/request | Monthly cost | Revenue | Gross margin | Break-even |
-|---|---:|---:|---:|---:|---:|
-| Essay feedback, 5,000 students | $0.01021 | $2,113 | $20,000 | **89.4%** | 4,642/mo |
-| Batch grading, 100K essays/term | $0.00803 | $3,303 | $5,000 | **33.9%** | 59,571/mo |
-| Internal RAG assistant, 200 employees | $0.02733 | $1,228 | $1,200 | **−2.3%** | 12,385/mo |
-| Study chatbot, freemium, 12,500 users | $0.00715 | $4,175 | $3,375 | **−23.7%** | **never** |
+| Industry | Scenario | Cost/request | Monthly cost | Revenue | Gross margin | Break-even |
+|---|---|---:|---:|---:|---:|---:|
+| Financial services | Card-dispute deflection, mid-size bank | $0.01814 | $8,035 | $87,500 | **90.8%** | 10,547/mo |
+| Retail / location intel | Store-attribute classification, 8M records | $0.00023 | $5,838 | $12,000 | **51.4%** | 3,148,869/mo |
+| Education | Essay feedback, 5,000 students at peak | $0.01021 | $5,176 | $5,000 | **−3.5%** | 407,922/mo |
+| Healthcare | Clinical documentation, 20-clinician clinic | $0.04615 | $8,111 | $6,000 | **−35.2%** | 3,260/mo |
 
-**The internal RAG assistant loses $28/mo** — a rounding error that is entirely the
-point. Its contribution margin is a healthy 72.7%; it is underwater only because $900/mo
-of vector database and ingestion costs are spread across a $6 seat chargeback set by
-analogy with other internal SaaS. It needs 12,385 requests a month to break even and gets
-12,000. Nothing is wrong with the model choice; the chargeback was copied from a tool
-whose cost does not scale with usage.
+**Financial services — price against human labour, not against cost.** An agent-handled
+card dispute costs the bank about $6; the assistant handles one for $0.018. At $0.35 a
+conversation the bank keeps 94% of the saving and the margin is 90.8%. The finding is
+what the sensitivity analysis *doesn't* show: no lever moves margin more than 2.1pp,
+because token cost is 5.2% of the price. Cost-plus pricing at 3× cost would have set
+$0.054 and earned $13,600/mo instead of $87,500 — the same product, priced against the
+wrong thing. There is a test asserting the tornado stays flat
+(`test_finance_cost_is_a_rounding_error_against_the_price`).
 
-**The study chatbot loses $800/mo and never breaks even at any volume.** Each request
-earns $0.00675 and costs $0.00715, so growth deepens the loss. It does not fail because
-its 3% conversion rate is bad, and it does not fail because of caching — the scenario
-already assumes an 80% hit rate. It fails because every message goes to GPT-4o. Routing
-the same traffic to GPT-4o-mini turns −23.7% into a positive margin; there is a test
-asserting exactly that (`test_routing_would_rescue_the_freemium_scenario`).
+**Healthcare — a compliance floor, not a model problem.** The clinic loses $2,111/mo at
+−35.2%, and inference is **1.4% of total cost**: $111 of tokens against $8,000 of
+HIPAA-eligible infrastructure, BAAs, audit retention and clinical safety review. Making
+the model *free* still loses money — the test asserts exactly that. Contribution margin
+is 98.2%, so the unit works perfectly; the deployment is simply below the floor. It
+breaks even at 3,260 notes a month, which is **28 clinicians**, and the clinic has 20.
+The entire pricing conversation here is about minimum deployment size.
+
+**Retail — routing is the whole business.** At 8M records a month with 92% cache hits and
+5% escalation to GPT-4o, it makes $6,162/mo at 51.4%. Send the same 8M records to GPT-4o
+instead — the always-best default — and it costs $21,174 against $12,000 of revenue: a
+**−76.5% margin that never breaks even at any volume**. Same product, same price, same
+customers. That 5% escalation rate is the difference between a business and a hole.
+
+**Education — flat pricing meets seasonal usage.** On a $12-per-student annual licence,
+an average month runs at 57.7% margin. This scenario models the *deadline* month, when
+submissions spike 6× to 72 per student: cost rises to $5,176 while revenue stays pinned
+at $5,000, for −3.5%. Nobody enrolled more students, so there is nothing to bill. The
+cost side is already well tuned — routing is on and the rubric caches at 70% — and it
+still goes underwater, because the problem is the shape of the contract, not the
+efficiency of the feature. Infrastructure must be sized for the peak and is paid in all
+twelve months.
 
 ### Which input dominates margin
 
@@ -65,15 +85,19 @@ is more interesting than "model choice always wins":
 
 **Volume looks like the dominant lever only while fixed cost is a large share of total
 cost — and its power decays to exactly zero as that share shrinks.** Model price does not
-decay at all. Taking the batch-grading scenario and scaling volume alone:
+decay at all. Taking the retail scenario and scaling volume alone:
 
 | Volume | Fixed cost as % of total | Volume swing | Model-price swing |
 |---:|---:|---:|---:|
-| 1× | 75.7% | 20.8pp | 6.4pp |
-| 5× | 38.4% | 4.2pp | 6.4pp |
-| 20× | 13.5% | 1.0pp | 6.4pp |
-| 100× | 3.0% | 0.2pp | 6.4pp |
-| with zero fixed cost | 0% | **0.0pp** | 6.4pp |
+| 1× | 68.5% | 13.9pp | 6.1pp |
+| 5× | 30.3% | 2.8pp | 6.1pp |
+| 20× | 9.8% | 0.7pp | 6.1pp |
+| 100× | 2.1% | 0.1pp | 6.1pp |
+| with zero fixed cost | 0% | **0.0pp** | 6.1pp |
+
+This is also why the healthcare scenario's tornado is dominated by traffic (55.6pp) while
+the finance scenario's is flat (2.1pp on every lever). They are not disagreeing about
+which lever matters in general; they are at opposite ends of the same curve.
 
 Growing volume spreads overhead. It does not improve unit economics, and at zero fixed
 cost its effect on margin is exactly nil. Model choice, prompt size and response length
@@ -89,19 +113,25 @@ because switching tier or turning on routing is a decision you control.
 
 Each scenario's plan comparison calibrates all four pricing models to earn the same
 revenue today, then holds the customer count fixed and lets each customer use the feature
-three times as hard — success, in other words. For the internal RAG assistant:
+three times as hard — success, in other words. For the education scenario:
 
 | Plan | Margin today | Margin at 3× usage | Revenue at 3× usage |
 |---|---:|---:|---:|
-| Per usage | −2.3% | **+47.7%** | $3,600 |
-| Tiered with overage | −2.3% | +43.9% | $3,360 |
-| Per seat | −2.3% | **−57.0%** | $1,200 |
-| Freemium | −2.3% | **−57.0%** | $1,200 |
+| Per usage | −3.5% | **+16.5%** | $15,000 |
+| Tiered with overage | −3.5% | +10.5% | $14,000 |
+| Per seat | −3.5% | **−150.6%** | $5,000 |
+| Freemium | −3.5% | **−150.6%** | $5,000 |
 
 Identical revenue today, opposite outcomes on success. Per-seat and freemium revenue does
-not move at all, because nobody bought another seat — the cost tripled and the invoice
-didn't. **Match the shape of your revenue to the shape of your cost, or the customers who
-prove the product works are the ones who sink it.**
+not move at all, because nobody enrolled another student — the cost tripled and the
+invoice didn't. **Match the shape of your revenue to the shape of your cost, or the
+customers who prove the product works are the ones who sink it.**
+
+The healthcare scenario is the honest counter-example, and it is why "never use per-seat"
+would be the wrong lesson: a clinician cannot see more patients than the day allows, so
+usage per seat is capped by a *human bottleneck* rather than by user enthusiasm. That is
+the specific condition under which per-seat pricing is safe. Students facing a deadline
+have no such ceiling.
 
 ## Assumptions and their sources
 
@@ -166,7 +196,7 @@ pricelab/scenarios.py    the four worked scenarios
 pricelab/cli.py          simulate · sweep · sensitivity · compare · archetypes · export
 data/                    archetypes.yaml, scenarios.yaml — every assumption documented
 web/                     Next.js static export: live simulator + worked scenarios
-tests/                   43 tests, incl. hand-computed cost fixtures and Python↔TS parity
+tests/                   46 tests, incl. hand-computed cost fixtures and Python↔TS parity
 ```
 
 ## Limitations
@@ -184,3 +214,9 @@ tests/                   43 tests, incl. hand-computed cost fixtures and Python�
 - The four scenarios are illustrative, not benchmarks. Their volumes and usage
   intensities are the figures a PM would bring to a first pricing conversation, and they
   are stated as assumptions so you can argue with them.
+- **The industry framing is a scenario, not domain expertise.** The archetypes stay
+  generic on purpose; the verticals live in the volumes, prices and constraints in
+  `data/scenarios.yaml`. The compliance costs, contact-centre volumes and clinical
+  per-seat prices are informed estimates, not figures from a real deployment in any of
+  these industries — and regulated domains in particular carry costs (validation,
+  liability, procurement cycles) that this model does not attempt to capture.

@@ -379,10 +379,22 @@ export function evaluate(w: Workload, plan: PricePlan): Economics {
   if (revenue <= 0) {
     verdict = "No revenue at this volume — there is nothing to take a margin on.";
   } else if (profit < 0) {
-    verdict =
+    const head =
       `Losing $${money(-profit)}/mo. Revenue of $${money(revenue)} does not cover ` +
-      `$${money(cost.totalMonthlyUsd)} of cost. ` +
-      (be.reachable ? be.reason : "Growth will not fix it: " + be.reason);
+      `$${money(cost.totalMonthlyUsd)} of cost. `;
+    if (!be.reachable) {
+      verdict = head + "Growth will not fix it: " + be.reason;
+    } else if (be.monthlyRequests && be.monthlyRequests > w.monthlyRequests) {
+      // Reachable means scale is the answer, so say how far away it is rather
+      // than restating the arithmetic that produced the number.
+      const shortfall = be.monthlyRequests - w.monthlyRequests;
+      verdict =
+        head +
+        `It clears at ${money(be.monthlyRequests)} requests/mo — ${money(shortfall)} more ` +
+        `than today, or ${(be.monthlyRequests / w.monthlyRequests).toFixed(2)}x the current volume.`;
+    } else {
+      verdict = head + be.reason;
+    }
   } else {
     verdict = `Making $${money(profit)}/mo at a ${((grossMargin ?? 0) * 100).toFixed(
       0,

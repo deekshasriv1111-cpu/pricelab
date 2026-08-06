@@ -50,6 +50,7 @@ def _tidy(text: str) -> str:
 class Scenario:
     id: str
     name: str
+    industry: str
     question: str
     assumptions: list[str]
     fixed_cost_note: str
@@ -75,6 +76,7 @@ class Scenario:
         return {
             "id": self.id,
             "name": self.name,
+            "industry": self.industry,
             "question": self.question,
             "assumptions": self.assumptions,
             "fixed_cost_note": self.fixed_cost_note,
@@ -105,6 +107,15 @@ def load_scenarios(
 
     for entry in raw["scenarios"]:
         archetype = archetypes[entry["archetype"]]
+        # An archetype is the generic shape of a feature; an industry bends it.
+        # A clinical note and an essay score are both "document in, structured
+        # output out", but they are not the same number of tokens — so a
+        # scenario may override the profile, provided it says why.
+        overrides = {
+            field: entry[field]
+            for field in ("input_tokens", "output_tokens", "cacheable_share", "retry_rate")
+            if field in entry
+        }
         workload = Workload.from_archetype(
             archetype,
             monthly_requests=entry["monthly_requests"],
@@ -112,11 +123,13 @@ def load_scenarios(
             cache_hit_rate=entry.get("cache_hit_rate", 0.0),
             routing=entry.get("routing", "quality_bar"),
             fixed_monthly_usd=entry.get("fixed_monthly_usd", 0.0),
+            **overrides,
         )
         cac = entry.get("cac_usd")
         out[entry["id"]] = Scenario(
             id=entry["id"],
             name=entry["name"],
+            industry=entry["industry"],
             question=_tidy(entry["question"]),
             assumptions=[_tidy(a) for a in entry["assumptions"]],
             fixed_cost_note=_tidy(entry.get("fixed_cost_note", "")),

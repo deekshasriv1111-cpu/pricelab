@@ -22,10 +22,10 @@ jobs:
       - name: CLI end to end
         run: |
           pricelab archetypes
-          pricelab simulate study-chatbot-freemium
-          pricelab sweep batch-grading-100k
-          pricelab sensitivity internal-rag-200
-          pricelab compare essay-feedback-5k
+          pricelab simulate clinic-documentation-20
+          pricelab sweep retail-location-attributes
+          pricelab sensitivity bank-dispute-deflection
+          pricelab compare essay-feedback-peak
           pricelab export --out /tmp/bundle.json --parity-out /tmp/parity.json
       - name: Exported fixtures are current
         # A stale parity fixture would let the two engines drift silently.

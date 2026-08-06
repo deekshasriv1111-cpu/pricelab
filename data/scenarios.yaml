@@ -1,17 +1,176 @@
-# Worked scenarios. Each is a real pricing question with its assumptions written
-# down, so the tool ships with analysis rather than an empty calculator.
+# Worked scenarios: four industries, four different economic conclusions.
 #
-# Every number below is an ASSUMPTION, not a measurement. Volumes and usage
-# intensities are the kind of figures a PM would bring to a first pricing
-# conversation; token profiles come from data/archetypes.yaml; prices come from
-# the provider list prices dated in pricelab/pricing.py. Two of these four
-# scenarios lose money at their stated price. That is the point.
+# The archetypes in data/archetypes.yaml are deliberately generic — they describe
+# the SHAPE of a feature, not a vertical. The industry lives here, in the volumes,
+# the token overrides, the model constraints and the price. A clinical note and an
+# essay score are both "document in, structured output out"; they are not the same
+# number of tokens, so scenarios may override the profile where they say why.
+#
+# Every number below is an ASSUMPTION, not a measurement. Two of these four lose
+# money at their stated price, for two completely different reasons. That is the
+# point: the tool is meant to demonstrate judgement, not repeat one lesson.
 
 scenarios:
-  - id: essay-feedback-5k
-    name: Essay feedback tool, 5,000 students
+  # ---------------------------------------------------------------------------
+  # FINANCE — the lesson: when the alternative is human labour, cost is irrelevant
+  # and cost-plus pricing leaves most of the value on the table.
+  # ---------------------------------------------------------------------------
+  - id: bank-dispute-deflection
+    name: Card-dispute deflection assistant, mid-size bank
+    industry: Financial services
+    archetype: chatbot
+    monthly_requests: 250000
+    input_tokens: 4200
+    output_tokens: 350
+    cacheable_share: 0.20
+    retry_rate: 0.03
+    model_mix:
+      claude-sonnet-5: 1.0
+    cache_hit_rate: 0.30
+    routing: always_best
+    fixed_monthly_usd: 3500
+    fixed_cost_note: >
+      PII redaction, immutable conversation logging for examiner review, and the
+      human-escalation console. Compliance plumbing, not inference.
+    plan:
+      kind: per_request
+      price_per_request_usd: 0.35
+    requests_per_customer_month: 250000
+    cac_usd: 180000
+    question: >
+      The bank pays per conversation the assistant handles instead of an agent.
+      An agent-handled card dispute costs them roughly $6. What should this cost?
+    assumptions:
+      - >
+        250,000 dispute conversations a month at a mid-size retail bank, which is
+        the volume a 120-seat contact centre handles.
+      - >
+        The prompt is large (4,200 tokens) and mostly uncacheable: the disputed
+        transaction, the account state and the customer's dispute history are
+        unique to every conversation. Only the ~800-token policy preamble repeats,
+        which is why the cacheable share is 20% and the hit rate only 30%. This is
+        the archetype where the caching escape hatch is largely unavailable.
+      - >
+        Everything runs on Sonnet with no routing. Reg E dispute guidance is not a
+        place to send 70% of traffic to a cheaper model to save a cent — the
+        always-best baseline is the correct policy here, not a mistake.
+      - >
+        Priced at $0.35 per conversation handled against a $6 human alternative,
+        so the bank keeps 94% of the saving. Cost-plus pricing at 3x cost would
+        have been $0.054 and would have left roughly 6x the revenue on the table.
+      - >
+        $180K CAC is a realistic enterprise financial-services sales cycle:
+        security review, procurement, and a paid pilot.
+
+  # ---------------------------------------------------------------------------
+  # HEALTHCARE — the lesson: a compliance floor makes small deployments
+  # structurally unprofitable no matter how efficient the inference is.
+  # ---------------------------------------------------------------------------
+  - id: clinic-documentation-20
+    name: Clinical documentation assistant, 20-clinician clinic
+    industry: Healthcare
     archetype: doc_grader
-    monthly_requests: 60000
+    monthly_requests: 2400
+    input_tokens: 6000
+    output_tokens: 1800
+    cacheable_share: 0.25
+    retry_rate: 0.06
+    model_mix:
+      claude-sonnet-5: 1.0
+    cache_hit_rate: 0.5
+    routing: always_best
+    fixed_monthly_usd: 8000
+    fixed_cost_note: >
+      HIPAA-eligible infrastructure, BAAs with every subprocessor, seven-year
+      audit retention, and the clinical safety review board that signs off on
+      template changes. This figure barely moves with volume, which is the
+      entire finding.
+    plan:
+      kind: per_seat
+      price_per_seat_month_usd: 300.0
+      requests_per_seat_month: 120
+    requests_per_customer_month: 120
+    cac_usd: 900
+    question: >
+      Ambient documentation at $300 per clinician per month — the going rate.
+      Does a 20-clinician clinic cover the cost of being HIPAA-compliant?
+    assumptions:
+      - >
+        20 clinicians drafting 120 visit summaries a month each. The token profile
+        is overridden well above the generic document-grader archetype: a visit
+        transcript runs ~6,000 tokens in and a structured SOAP note ~1,800 out.
+      - >
+        Usage per seat is capped by physical reality — a clinician can only see so
+        many patients in a day. This is the rare case where per-seat pricing is
+        genuinely safe, because the ceiling is a human bottleneck rather than user
+        enthusiasm.
+      - >
+        6% retry rate: structured clinical notes have a schema, and a malformed
+        note has to be re-drafted in full.
+      - >
+        $300 per clinician per month is consistent with published ambient-scribe
+        pricing. The scenario does not fail because the price is too low.
+      - >
+        Inference is 1.4% of total cost here — $111 of tokens against $8,000 of
+        compliance. Nothing you do to the model changes the answer; only the seat
+        count does.
+
+  # ---------------------------------------------------------------------------
+  # RETAIL — the lesson: at high volume with tiny outputs, model selection IS the
+  # P&L. The same product is profitable routed and deeply negative on always-best.
+  # ---------------------------------------------------------------------------
+  - id: retail-location-attributes
+    name: Store-location attribute classification, 8M records
+    industry: Retail / location intelligence
+    archetype: batch_classifier
+    monthly_requests: 8000000
+    cache_hit_rate: 0.92
+    model_mix:
+      gpt-4o-mini: 0.95
+      gpt-4o: 0.05
+    routing: quality_bar
+    fixed_monthly_usd: 4000
+    fixed_cost_note: >
+      Batch orchestration, the retry queue, the results warehouse, and the human
+      QA sampling that keeps the dataset saleable.
+    plan:
+      kind: per_request
+      price_per_request_usd: 0.0015
+    requests_per_customer_month: 8000000
+    cac_usd: 40000
+    question: >
+      Classifying 8 million store-location attributes a month at $0.0015 a record.
+      At this volume, does the model choice decide the business?
+    assumptions:
+      - >
+        8 million POI records a month, each classified against a fixed taxonomy —
+        store format, service attributes, category. The taxonomy is ~630 tokens
+        and identical on every call, which is why the cache hit rate reaches 92%.
+      - >
+        95% of records are handled by GPT-4o-mini; only the 5% the classifier is
+        unsure about escalate to GPT-4o. This is exactly the quality-bar routing
+        policy EvalKit's router produces from measured pass rates.
+      - >
+        Sending all 8 million records to GPT-4o instead — the always-best default —
+        costs $21,174 a month against $12,000 of revenue: a -76.5% margin that
+        never breaks even at any volume. Same product, same price, same customers.
+        Model selection is not an optimisation here; it is the business.
+      - >
+        Priced at $0.0015 a record against a manual-research alternative of roughly
+        $0.40 a record.
+      - >
+        PriceLab prices the standard tier. Batch APIs would discount this further,
+        so treat the cost as an upper bound.
+
+  # ---------------------------------------------------------------------------
+  # EDUCATION — the lesson: flat pricing on seasonal usage means the deadline
+  # month is a loss you cannot bill for, and it sets your capacity.
+  # ---------------------------------------------------------------------------
+  - id: essay-feedback-peak
+    name: Essay feedback, 5,000 students in a deadline month
+    industry: Education
+    archetype: doc_grader
+    monthly_requests: 360000
     model_mix:
       claude-haiku-4-5: 0.7
       claude-sonnet-5: 0.3
@@ -20,131 +179,35 @@ scenarios:
     fixed_monthly_usd: 1500
     fixed_cost_note: >
       Application hosting, submission storage, and a part-time on-call rotation.
-      Does not include the engineers who build it.
+      Sized for the peak, because that is when it has to stay up.
     plan:
       kind: per_seat
-      price_per_seat_month_usd: 4.0
-      requests_per_seat_month: 12
-    requests_per_customer_month: 12
-    cac_usd: 45
+      price_per_seat_month_usd: 1.0
+      requests_per_seat_month: 72
+    requests_per_customer_month: 72
+    # District sales cost amortised per student, not a per-student acquisition
+    # spend — nobody sells a $12 licence one student at a time.
+    cac_usd: 6
     question: >
-      A school district pays per student per month. Does a $4 seat cover a
-      student who submits twelve drafts a month for rubric feedback?
-    assumptions:
-      - 5,000 students averaging 12 submissions a month (60,000 requests).
-      - >
-        Routing sends the 70% of submissions that are routine drafts to Haiku
-        and reserves Sonnet for final submissions — the quality-bar policy
-        EvalKit's router produces, not a guess.
-      - >
-        70% cache hit rate on the rubric and exemplars, which are identical for
-        every student in a cohort. This is the archetype where caching works.
-      - CAC of $45 per student is a district sales motion amortised per seat.
-
-  - id: internal-rag-200
-    name: Internal RAG assistant, 200 employees
-    archetype: rag_assistant
-    monthly_requests: 12000
-    model_mix:
-      claude-sonnet-5: 1.0
-    cache_hit_rate: 0.3
-    routing: always_best
-    fixed_monthly_usd: 900
-    fixed_cost_note: >
-      Managed vector database, nightly ingestion pipeline, and tracing. Real
-      money that has nothing to do with tokens, and the reason this scenario
-      has a break-even point at all.
-    plan:
-      kind: per_seat
-      price_per_seat_month_usd: 6.0
-      requests_per_seat_month: 60
-    requests_per_customer_month: 60
-    cac_usd: 0
-    question: >
-      IT charges departments $6 per employee per month for the internal
-      assistant. Does the chargeback cover the assistant?
-    assumptions:
-      - 200 employees averaging 60 questions a month (12,000 requests).
-      - >
-        Everything goes to Sonnet because nobody set up routing — the honest
-        default for an internal tool with no cost owner. This is the
-        always-best baseline, and it is what most internal assistants actually do.
-      - >
-        Only 30% cache hits: eight retrieved chunks change every question, so
-        only the instruction preamble is cacheable.
-      - >
-        Chargeback is set at $6 by analogy with other internal SaaS seats,
-        which is exactly the mistake — a seat price copied from a tool whose
-        cost does not scale with usage.
-
-  - id: batch-grading-100k
-    name: Batch grading, 100,000 essays a term
-    archetype: doc_grader
-    monthly_requests: 100000
-    model_mix:
-      claude-haiku-4-5: 0.85
-      claude-sonnet-5: 0.15
-    cache_hit_rate: 0.85
-    routing: quality_bar
-    fixed_monthly_usd: 2500
-    fixed_cost_note: >
-      Batch orchestration, retry queue, results warehouse, and the human
-      moderation sampling that makes the output defensible.
-    plan:
-      kind: per_request
-      price_per_request_usd: 0.05
-    requests_per_customer_month: 100000
-    cac_usd: 30000
-    question: >
-      An exam board pays 5 cents an essay for first-pass marking. At 100,000
-      essays in a marking window, does that work?
+      A district buys an annual per-student licence at $12 a year. Coursework
+      deadlines cluster. What happens in the month everything is due at once?
     assumptions:
       - >
-        The whole term's marking lands in one window, so monthly volume equals
-        term volume. Cost is the same either way; cash flow is not.
+        5,000 students on a $12-per-student annual licence, which is $1 per student
+        per month of flat, non-negotiable revenue.
       - >
-        85% cache hit rate — a single rubric across the entire cohort is the
-        best-case caching scenario that exists in this product category.
+        In an average month students submit about 12 drafts each — 60,000 requests,
+        $2,113 of cost against the same flat $5,000, a 57.7% margin. This scenario
+        models the DEADLINE month instead, where submissions spike 6x to 72 per
+        student and 360,000 requests.
       - >
-        Only 15% of scripts escalate to Sonnet (borderline grades and flagged
-        anomalies). Raising that escalation rate is the main margin risk.
+        Revenue does not move at all in the peak month. Nobody enrolled more
+        students; the same students submitted more. That is the whole problem with
+        a flat licence on seasonal usage.
       - >
-        5 cents an essay is benchmarked against human first-pass marking at
-        roughly $2 to $4 a script, so the buyer's alternative is 40x dearer.
-
-  - id: study-chatbot-freemium
-    name: Study chatbot, freemium at 12,500 users
-    archetype: chatbot
-    monthly_requests: 500000
-    model_mix:
-      gpt-4o: 1.0
-    cache_hit_rate: 0.8
-    routing: always_best
-    fixed_monthly_usd: 600
-    fixed_cost_note: Hosting, auth, and analytics for a consumer app.
-    plan:
-      kind: freemium
-      free_requests_per_user_month: 40
-      requests_per_user_month: 40
-      paid_price_per_user_month_usd: 9.0
-      conversion_rate: 0.03
-    requests_per_customer_month: 40
-    cac_usd: 12
-    question: >
-      A consumer study assistant on a 3% conversion rate and a $9 subscription.
-      Does the free tier bankrupt it?
-    assumptions:
+        Routing sends 70% of drafts to Haiku and reserves Sonnet for final
+        submissions, and the rubric caches at a 70% hit rate. The cost side is
+        already well optimised — this scenario does not fail for want of tuning.
       - >
-        12,500 monthly active users at 40 messages each. Free and paid users
-        are assumed to use it identically, which is generous to the model —
-        paid users typically use more.
-      - >
-        Every message goes to GPT-4o because the team shipped with the best
-        model and never revisited it. This is the single most common and most
-        expensive default in consumer AI.
-      - >
-        80% cache hit rate on the system prompt and policy block, which is
-        achievable and already assumed here — the cache is not the problem.
-      - >
-        3% conversion is a healthy consumer rate. The scenario does not fail
-        because conversion is bad.
+        Infrastructure has to be sized for the peak month, not the average one, so
+        the fixed cost is set by the worst month and paid in all twelve.

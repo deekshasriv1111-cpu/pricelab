@@ -33,6 +33,7 @@ export interface PlanData {
 export interface ScenarioData {
   id: string;
   name: string;
+  industry: string;
   question: string;
   assumptions: string[];
   fixed_cost_note: string;

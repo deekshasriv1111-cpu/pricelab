@@ -374,6 +374,15 @@ input[type="range"]:focus-visible { outline: 3px solid var(--volt); outline-offs
 
 /* ---- scenarios page ---- */
 .scenario { padding: 22px; margin-bottom: 26px; }
+/* The industry is the organising fact of the page, so it leads each card. */
+.industry-tag {
+  display: inline-block;
+  background: var(--volt);
+  color: #fff;
+  border: var(--wire);
+  padding: 2px 9px;
+  margin-bottom: 9px;
+}
 .scenario h3 { font-size: var(--text-xl); margin-bottom: 6px; }
 .scenario .question { font-size: var(--text-lg); font-weight: 600; max-width: 56ch; margin-bottom: 16px; }
 .scenario ul { margin: 8px 0 0 18px; }

@@ -538,11 +538,23 @@ def evaluate(workload: Workload, plan: PricePlan) -> Economics:
     if revenue <= 0:
         verdict = "No revenue at this volume — there is nothing to take a margin on."
     elif profit < 0:
-        verdict = (
+        head = (
             f"Losing ${-profit:,.0f}/mo. Revenue of ${revenue:,.0f} does not cover "
             f"${cost.total_monthly_usd:,.0f} of cost. "
-            + ("Growth will not fix it: " + be.reason if not be.reachable else be.reason)
         )
+        if not be.reachable:
+            verdict = head + "Growth will not fix it: " + be.reason
+        elif be.monthly_requests and be.monthly_requests > workload.monthly_requests:
+            # Reachable means scale is the answer, so say how far away it is
+            # rather than restating the arithmetic that produced the number.
+            shortfall = be.monthly_requests - workload.monthly_requests
+            verdict = head + (
+                f"It clears at {be.monthly_requests:,.0f} requests/mo — "
+                f"{shortfall:,.0f} more than today, or "
+                f"{be.monthly_requests / workload.monthly_requests:.2f}x the current volume."
+            )
+        else:
+            verdict = head + be.reason
     else:
         verdict = (
             f"Making ${profit:,.0f}/mo at a {gross_margin:.0%} gross margin "

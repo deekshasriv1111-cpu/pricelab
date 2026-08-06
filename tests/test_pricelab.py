@@ -413,51 +413,121 @@ def test_every_plan_states_its_failure_mode():
 def test_scenarios_load_and_produce_stable_numbers():
     scenarios = load_scenarios()
     assert set(scenarios) == {
-        "essay-feedback-5k",
-        "internal-rag-200",
-        "batch-grading-100k",
-        "study-chatbot-freemium",
+        "bank-dispute-deflection",
+        "clinic-documentation-20",
+        "retail-location-attributes",
+        "essay-feedback-peak",
     }
     for s in scenarios.values():
         assert s.assumptions, f"{s.id} ships without assumptions"
         assert s.question
+        assert s.industry
 
     # Hand-checked against the price table; these are the numbers the README quotes.
-    econ = scenarios["batch-grading-100k"].economics()
-    assert econ.cost.cost_per_request_usd == pytest.approx(0.008033, abs=5e-7)
-    assert econ.gross_margin == pytest.approx(0.339, abs=5e-4)
+    econ = scenarios["retail-location-attributes"].economics()
+    assert econ.cost.cost_per_request_usd == pytest.approx(0.00022970, abs=5e-9)
+    assert econ.gross_margin == pytest.approx(0.514, abs=5e-4)
 
 
-def test_the_freemium_scenario_loses_money_and_publishes_it():
-    """A negative result is the most useful thing this tool can produce."""
-    econ = load_scenarios()["study-chatbot-freemium"].economics()
+def test_the_four_scenarios_span_four_industries():
+    """The portfolio point: PriceLab is domain-neutral and should show range."""
+    industries = {s.industry for s in load_scenarios().values()}
+    assert len(industries) == 4
+
+
+def test_each_scenario_reaches_a_different_conclusion():
+    """Four scenarios that all taught the same lesson would be one scenario.
+
+    Naming the top lever is too crude a test — with six levers and four
+    scenarios, two can share a winner while being nothing alike. Finance's top
+    lever moves margin 2pp (a flat tornado: no cost decision matters) and
+    education's moves it 29pp. What actually has to differ is the shape: how
+    much of the cost is inference at all, and how much any lever can move.
+    """
+    scenarios = load_scenarios()
+    shares, spans, margins = [], [], []
+    for s in scenarios.values():
+        econ = s.economics()
+        shares.append(econ.cost.variable_monthly_usd / econ.cost.total_monthly_usd)
+        spans.append(max(i.swing for i in tornado(s.workload, s.plan).impacts))
+        margins.append(econ.gross_margin)
+
+    # Inference ranges from a rounding error to the dominant cost line.
+    assert min(shares) < 0.05 and max(shares) > 0.60
+    # One scenario is insensitive to every lever; another is highly sensitive.
+    assert min(spans) < 0.05 and max(spans) > 0.40
+    # And the outcomes are not all the same sign.
+    assert min(margins) < 0 < max(margins)
+    assert sum(1 for m in margins if m < 0) == 2, "two scenarios must publish a loss"
+
+    # Healthcare is decided by seat count; education by the model bill.
+    dominant = {i: tornado(s.workload, s.plan).dominant.lever for i, s in scenarios.items()}
+    assert dominant["clinic-documentation-20"] == "monthly_requests"
+    assert dominant["essay-feedback-peak"] == "price_multiplier"
+
+
+def test_healthcare_is_sunk_by_a_compliance_floor_not_by_inference():
+    """A loss where the model is entirely innocent — inference is ~1% of cost."""
+    scenario = load_scenarios()["clinic-documentation-20"]
+    econ = scenario.economics()
     assert econ.gross_profit_usd < 0
     assert econ.gross_margin < 0
-    assert econ.break_even.reachable is False
-    assert "never breaks even" in econ.break_even.reason.lower()
-    cust = load_scenarios()["study-chatbot-freemium"].customer()
-    assert cust.contribution_per_customer_month_usd < 0
-    assert cust.payback_months is None
+
+    inference_share = econ.cost.variable_monthly_usd / econ.cost.total_monthly_usd
+    assert inference_share < 0.03, "inference should be a rounding error here"
+    # Contribution per seat is strongly positive: the unit works, the floor doesn't.
+    assert econ.contribution_margin > 0.9
+
+    # Even a free model would not rescue it — proof the lever is seat count.
+    free_models = evaluate(scenario.workload.replace(price_multiplier=0.0), scenario.plan)
+    assert free_models.gross_profit_usd < 0
+
+    # It breaks even on seats, and the number is a useful one to know.
+    be_seats = econ.break_even.monthly_requests / scenario.requests_per_customer_month
+    assert 25 < be_seats < 30
 
 
-def test_the_internal_rag_scenario_is_underwater_on_its_chargeback():
-    econ = load_scenarios()["internal-rag-200"].economics()
-    assert econ.gross_profit_usd < 0
-    # It is close: contribution is positive, so volume alone can rescue it.
-    assert econ.contribution_margin > 0
-    assert econ.break_even.reachable
-    assert econ.break_even.monthly_requests > econ.workload.monthly_requests
+def test_education_flat_pricing_breaks_in_the_deadline_month():
+    """Seasonality: the same product is comfortable on average and underwater at peak."""
+    scenario = load_scenarios()["essay-feedback-peak"]
+    peak = scenario.economics()
+    assert peak.gross_profit_usd < 0
+
+    # An average month is 1/6th the volume against exactly the same flat revenue,
+    # because a per-student licence cannot bill for a spike.
+    average_cost = evaluate(
+        scenario.workload.replace(monthly_requests=60_000), scenario.plan
+    ).cost.total_monthly_usd
+    flat_revenue = peak.monthly_revenue_usd
+    assert flat_revenue - average_cost > 0
+    assert (flat_revenue - average_cost) / flat_revenue > 0.5
 
 
-def test_routing_would_rescue_the_freemium_scenario():
-    """The fix the tool should make obvious: the model, not the conversion rate."""
-    scenario = load_scenarios()["study-chatbot-freemium"]
+def test_retail_routing_is_the_entire_business():
+    """Same product, same price, same customers: routing decides whether it lives."""
+    scenario = load_scenarios()["retail-location-attributes"]
+    routed = scenario.economics()
+    always_best = evaluate(scenario.workload.replace(routing="always_best"), scenario.plan)
+
+    assert routed.gross_profit_usd > 0 > always_best.gross_profit_usd
+    assert always_best.gross_margin < -0.5
+    assert always_best.break_even.reachable is False
+    # Escalating just 5% of traffic is the whole difference.
+    assert scenario.workload.model_mix["gpt-4o"] == 0.05
+
+
+def test_finance_cost_is_a_rounding_error_against_the_price():
+    """When the alternative is human labour, no cost lever moves the answer."""
+    scenario = load_scenarios()["bank-dispute-deflection"]
     econ = scenario.economics()
-    cheaper = scenario.workload.replace(model_mix={"gpt-4o-mini": 1.0}, routing="quality_bar")
-    fixed = evaluate(cheaper, scenario.plan)
+    assert econ.gross_margin > 0.85
 
-    assert econ.gross_profit_usd < 0 < fixed.gross_profit_usd
-    assert fixed.gross_margin > 0.5
+    price = 0.35
+    assert econ.cost.cost_per_request_usd / price < 0.10
+
+    # The tornado should be flat: nothing here is a cost-optimisation problem.
+    swings = [i.swing for i in tornado(scenario.workload, scenario.plan).impacts]
+    assert max(swings) < 0.05, "no lever should move margin more than 5pp"
 
 
 def test_log_volumes_spans_the_requested_range():
