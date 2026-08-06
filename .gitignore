@@ -11,3 +11,4 @@ web/out/
 web/next-env.d.ts
 web/.parity/
 .vercel
+.omc/
