@@ -1,0 +1,467 @@
+/* ============================================================
+   PRICELAB — UNIT ECONOMICS WORKSHEET
+   Neubrutalist instrument panel on unbleached paper. The ink is
+   the only structure: 2px borders, one hard shadow, zero radius.
+   Ochre is the worksheet's one signal; green/red are P&L signs
+   and belong to the money, never to decoration. This page is
+   nothing but numbers, so every numeral is mono and tabular.
+   ============================================================ */
+
+:root {
+  --paper: #edece3;   /* unbleached worksheet stock */
+  --ink: #16130e;     /* warm near-black; every border is this */
+  --paper-raised: #f6f5ee;
+  --ink-soft: #4d4738;
+  --ink-dim: #7a7259;
+
+  --volt: #a16207;    /* ochre: the worksheet's one loud signal */
+  --volt-paper: #f7ecd5;
+
+  /* P&L hues. One each: a verdict that needs two colors is two verdicts. */
+  --pass: #0e7c3a;
+  --fail: #e0261b;
+  --fail-paper: #fbe7e5;
+  --warn: #f0a500;
+
+  /* One shadow, two sizes. Depth is a statement here, not a gradient. */
+  --drop: 6px 6px 0 var(--ink);
+  --drop-sm: 3px 3px 0 var(--ink);
+  --wire: 2px solid var(--ink);
+
+  /* One measure. Everything reads down a single left edge. */
+  --col: 1080px;
+  --col-pad: 20px;
+
+  /* Six sizes. Data lives in the bottom three; display jumps. */
+  --text-xs: 12px;
+  --text-sm: 13.5px;
+  --text-base: 15.5px;
+  --text-lg: 20px;
+  --text-xl: 30px;
+  --text-hero: clamp(52px, 9vw, 92px);
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-body), system-ui, sans-serif;
+  font-size: var(--text-base);
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+
+.col {
+  margin-inline: auto;
+  width: 100%;
+  max-width: var(--col);
+  padding-inline: var(--col-pad);
+}
+
+/* Display type: only for the nameplate and section headings. */
+.display {
+  font-family: var(--font-display), var(--font-body), sans-serif;
+  line-height: 0.95;
+  letter-spacing: -0.01em;
+  text-transform: uppercase;
+}
+
+/* Every numeral on the page is mono and tabular, or it isn't data. */
+.data {
+  font-family: var(--font-mono), monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.eyebrow {
+  font-family: var(--font-mono), monospace;
+  font-size: var(--text-xs);
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+/* Two weights of container: a surface is a subject, a strip is apparatus. */
+.surface {
+  background: var(--paper-raised);
+  border: var(--wire);
+  box-shadow: var(--drop);
+}
+.strip {
+  border-top: var(--wire);
+  padding-top: 12px;
+}
+
+/* ---- header ---- */
+.masthead {
+  border-bottom: var(--wire);
+  background: var(--paper);
+}
+.masthead-inner {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  padding-block: 14px;
+}
+.masthead a { color: var(--ink); text-decoration: none; }
+.masthead a:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+/* ---- hero ---- */
+.hero { padding-block: 56px 32px; }
+.hero h1 {
+  font-size: var(--text-hero);
+  margin: 8px 0 18px;
+}
+.hero h1 .volt { color: var(--volt); }
+.thesis {
+  max-width: 40ch;
+  font-size: var(--text-lg);
+  font-weight: 600;
+  line-height: 1.3;
+  border-left: 6px solid var(--volt);
+  padding-left: 14px;
+}
+.thesis cite { display: block; font-style: normal; font-weight: 400; font-size: var(--text-sm); color: var(--ink-soft); margin-top: 8px; }
+
+/* ---- sections ---- */
+section { padding-block: 32px; }
+.section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 18px;
+}
+.section-head h2 { font-size: var(--text-xl); }
+.section-head .note { font-size: var(--text-sm); color: var(--ink-soft); max-width: 46ch; text-align: right; }
+
+/* ---- tables ---- */
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+}
+thead th {
+  text-align: left;
+  font-family: var(--font-mono), monospace;
+  font-size: var(--text-xs);
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  border-bottom: var(--wire);
+  padding: 10px 12px;
+}
+tbody td {
+  border-bottom: 1px solid var(--ink-dim);
+  padding: 10px 12px;
+  vertical-align: top;
+}
+tbody tr:last-child td { border-bottom: none; }
+td.num, th.num { text-align: right; }
+.table-wrap { overflow-x: auto; }
+
+/* ---- the simulator ---- */
+.lab {
+  display: grid;
+  grid-template-columns: 340px 1fr;
+  gap: 24px;
+  align-items: start;
+}
+
+.controls { padding: 18px; display: grid; gap: 18px; }
+.controls h2 { font-size: var(--text-lg); }
+
+.field { display: grid; gap: 6px; }
+.field label {
+  font-family: var(--font-mono), monospace;
+  font-size: var(--text-xs);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  align-items: baseline;
+}
+.field label .val {
+  font-variant-numeric: tabular-nums;
+  color: var(--volt);
+  letter-spacing: 0;
+  font-size: var(--text-sm);
+}
+.field select, .field input[type="number"] {
+  font-family: var(--font-mono), monospace;
+  font-size: var(--text-sm);
+  background: var(--paper-raised);
+  color: var(--ink);
+  border: var(--wire);
+  border-radius: 0;
+  padding: 9px 12px;
+  width: 100%;
+}
+.field select:focus, .field input:focus { outline: 3px solid var(--volt); outline-offset: 1px; }
+.field .why { font-size: var(--text-xs); color: var(--ink-soft); line-height: 1.4; }
+
+/* Range inputs get the same cardboard treatment: a track and a hard block. */
+input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 22px;
+  background: transparent;
+  cursor: pointer;
+}
+input[type="range"]::-webkit-slider-runnable-track {
+  height: 10px;
+  background: var(--paper);
+  border: var(--wire);
+}
+input[type="range"]::-moz-range-track {
+  height: 10px;
+  background: var(--paper);
+  border: var(--wire);
+}
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 22px;
+  margin-top: -8px;
+  background: var(--volt);
+  border: var(--wire);
+}
+input[type="range"]::-moz-range-thumb {
+  width: 18px;
+  height: 22px;
+  border-radius: 0;
+  background: var(--volt);
+  border: var(--wire);
+}
+input[type="range"]:focus-visible { outline: 3px solid var(--volt); outline-offset: 3px; }
+
+.segmented { display: flex; border: var(--wire); width: 100%; }
+.segmented button {
+  flex: 1;
+  font-family: var(--font-mono), monospace;
+  font-size: var(--text-xs);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  background: var(--paper-raised);
+  color: var(--ink);
+  border: none;
+  border-right: var(--wire);
+  padding: 9px 6px;
+  cursor: pointer;
+}
+.segmented button:last-child { border-right: none; }
+.segmented button:hover { background: var(--volt-paper); }
+.segmented button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+
+.archetype-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0; border: var(--wire); }
+.archetype-grid button {
+  font-family: var(--font-mono), monospace;
+  font-size: var(--text-xs);
+  font-weight: 700;
+  background: var(--paper-raised);
+  color: var(--ink);
+  border: none;
+  border-right: var(--wire);
+  border-bottom: var(--wire);
+  padding: 10px 8px;
+  cursor: pointer;
+  text-align: left;
+  line-height: 1.3;
+}
+.archetype-grid button:nth-child(2n) { border-right: none; }
+.archetype-grid button:nth-last-child(-n+2) { border-bottom: none; }
+.archetype-grid button:hover { background: var(--volt-paper); }
+.archetype-grid button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+
+/* ---- readouts ---- */
+.readouts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; border: var(--wire); background: var(--paper-raised); box-shadow: var(--drop); }
+.readout { padding: 14px 16px; border-right: var(--wire); }
+.readout:last-child { border-right: none; }
+.readout .k {
+  font-family: var(--font-mono), monospace;
+  font-size: var(--text-xs);
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+.readout .v {
+  display: block;
+  font-family: var(--font-mono), monospace;
+  font-variant-numeric: tabular-nums;
+  font-size: 26px;
+  font-weight: 700;
+  margin-top: 8px;
+  line-height: 1.1;
+}
+.readout .sub { display: block; font-size: var(--text-xs); color: var(--ink-soft); margin-top: 6px; line-height: 1.4; }
+.readout-loss { background: var(--fail-paper); }
+.readout-loss .v { color: var(--fail); }
+.readout-win .v { color: var(--pass); }
+
+.verdict {
+  margin-top: 18px;
+  padding: 14px 18px;
+  background: var(--ink);
+  color: var(--paper);
+  font-family: var(--font-mono), monospace;
+  font-size: var(--text-sm);
+  line-height: 1.5;
+}
+.verdict.is-loss strong { color: #ff9b94; }
+.verdict.is-win strong { color: #7ee0a1; }
+
+/* ---- charts: hand-rolled SVG, no chart library ---- */
+.chart { width: 100%; height: auto; display: block; }
+.chart .axis { stroke: var(--ink); stroke-width: 2; }
+.chart .grid { stroke: var(--ink-dim); stroke-width: 1; stroke-dasharray: 3 4; opacity: 0.55; }
+.chart .cost-line { fill: none; stroke: var(--fail); stroke-width: 3; }
+.chart .rev-line { fill: none; stroke: var(--volt); stroke-width: 3; }
+.chart .profit-fill { fill: var(--pass); opacity: 0.14; }
+.chart .loss-fill { fill: var(--fail); opacity: 0.12; }
+.chart .tick {
+  font-family: var(--font-mono), monospace;
+  font-size: 10px;
+  fill: var(--ink-soft);
+}
+.chart .today { stroke: var(--ink); stroke-width: 2; stroke-dasharray: 5 4; }
+
+/* The break-even marker is the page's signature moment: it gets the stamp. */
+.chart .be-line { stroke: var(--ink); stroke-width: 2.5; }
+.be-stamp {
+  font-family: var(--font-mono), monospace;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  fill: var(--paper);
+}
+.be-stamp-box { fill: var(--ink); }
+
+.chart-legend { display: flex; gap: 18px; flex-wrap: wrap; font-size: var(--text-xs); font-family: var(--font-mono), monospace; margin-top: 10px; }
+.chart-legend span { display: inline-flex; align-items: center; gap: 7px; }
+.swatch { display: inline-block; width: 16px; height: 4px; border: 1px solid var(--ink); }
+.swatch-cost { background: var(--fail); }
+.swatch-rev { background: var(--volt); }
+
+.breakeven-banner {
+  border: var(--wire);
+  box-shadow: var(--drop-sm);
+  padding: 12px 16px;
+  margin-bottom: 16px;
+  font-family: var(--font-mono), monospace;
+  font-size: var(--text-sm);
+  background: var(--volt-paper);
+}
+.breakeven-banner.never { background: var(--fail-paper); }
+.breakeven-banner strong { font-size: var(--text-lg); }
+
+/* ---- tornado ---- */
+.tornado { display: grid; gap: 10px; }
+.tornado-row { display: grid; grid-template-columns: 170px 1fr 74px; gap: 12px; align-items: center; }
+.tornado-row .lever { font-size: var(--text-sm); }
+/* Both are spans in the markup, so they must be told to take a box — an inline
+   element ignores the width that carries the whole meaning of the bar. */
+.tornado-track { display: block; border: var(--wire); background: var(--paper); height: 24px; }
+.tornado-fill { display: block; height: 100%; background: var(--volt); border-right: var(--wire); min-width: 3px; }
+.tornado-row .swing { text-align: right; font-family: var(--font-mono), monospace; font-variant-numeric: tabular-nums; font-weight: 700; font-size: var(--text-sm); }
+.tornado-row.dominant .tornado-fill { background: var(--ink); }
+
+/* ---- scenarios page ---- */
+.scenario { padding: 22px; margin-bottom: 26px; }
+.scenario h3 { font-size: var(--text-xl); margin-bottom: 6px; }
+.scenario .question { font-size: var(--text-lg); font-weight: 600; max-width: 56ch; margin-bottom: 16px; }
+.scenario ul { margin: 8px 0 0 18px; }
+.scenario li { font-size: var(--text-sm); margin-bottom: 7px; }
+.scenario h4 {
+  font-family: var(--font-mono), monospace;
+  font-size: var(--text-xs);
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  margin: 18px 0 8px;
+  color: var(--ink-soft);
+}
+.numbers { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 0; border: var(--wire); }
+.numbers div { padding: 12px 14px; border-right: var(--wire); }
+.numbers div:last-child { border-right: none; }
+.numbers .k { font-family: var(--font-mono), monospace; font-size: var(--text-xs); letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-soft); }
+.numbers .v { display: block; font-family: var(--font-mono), monospace; font-variant-numeric: tabular-nums; font-size: var(--text-lg); font-weight: 700; margin-top: 5px; }
+.numbers .neg { color: var(--fail); }
+.numbers .pos { color: var(--pass); }
+
+.stamp {
+  display: inline-block;
+  font-family: var(--font-mono), monospace;
+  font-size: var(--text-xs);
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: #fff;
+  background: var(--fail);
+  border: 2px solid var(--ink);
+  box-shadow: var(--drop-sm);
+  padding: 2px 8px;
+  transform: rotate(-2deg);
+}
+.stamp-ok { background: var(--pass); }
+
+.plan-card { padding: 16px; margin-bottom: 14px; }
+.plan-card h4 { margin-top: 0; color: var(--ink); font-size: var(--text-sm); letter-spacing: 0.08em; }
+.plan-card .fails { font-size: var(--text-sm); color: var(--ink-soft); margin-top: 8px; max-width: 70ch; }
+.plan-card .rec { font-size: var(--text-sm); margin-top: 8px; max-width: 70ch; }
+
+.callout {
+  border: var(--wire);
+  border-left: 6px solid var(--volt);
+  background: var(--volt-paper);
+  padding: 14px 18px;
+  font-size: var(--text-sm);
+  margin-top: 16px;
+  max-width: 76ch;
+}
+
+/* ---- footer ---- */
+footer {
+  border-top: var(--wire);
+  margin-top: 28px;
+  padding-block: 26px 48px;
+  font-size: var(--text-sm);
+  color: var(--ink-soft);
+}
+footer .col { display: flex; justify-content: space-between; gap: 20px; flex-wrap: wrap; }
+footer a { color: var(--ink); font-weight: 600; }
+footer p { max-width: 72ch; }
+
+/* Interactions: things move the way cardboard moves — all at once, or not. */
+a:focus-visible, button:focus-visible, select:focus-visible, input:focus-visible {
+  outline: 3px solid var(--volt);
+  outline-offset: 2px;
+}
+
+@media (max-width: 900px) {
+  .lab { grid-template-columns: 1fr; }
+  .readouts { grid-template-columns: 1fr 1fr; }
+  .readout:nth-child(2n) { border-right: none; }
+  .readout:nth-child(-n+2) { border-bottom: var(--wire); }
+}
+
+@media (max-width: 620px) {
+  .readouts { grid-template-columns: 1fr; }
+  .readout { border-right: none; border-bottom: var(--wire); }
+  .readout:last-child { border-bottom: none; }
+  .tornado-row { grid-template-columns: 120px 1fr 62px; }
+  .section-head { flex-direction: column; }
+  .section-head .note { text-align: left; }
+  .hero { padding-block: 36px 20px; }
+  .numbers div { border-right: none; border-bottom: var(--wire); }
+  .numbers div:last-child { border-bottom: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important; }
+}

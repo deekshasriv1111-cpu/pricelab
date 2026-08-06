@@ -1,0 +1,33 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "pricelab"
+version = "0.1.0"
+description = "Unit-economics and pricing simulator for LLM-powered features: cost per request, margin, break-even, and which input actually moves the number."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "Deeksha Srivastava" }]
+# PriceLab prices requests with EvalKit's real per-1M-token table and reuses its
+# routing idea (cheapest model that clears the quality bar). The other projects
+# in this portfolio measure quality; this one turns those measurements into money.
+dependencies = [
+    "evalkit @ git+https://github.com/deekshasriv1111-cpu/evalkit.git",
+    "pyyaml>=6.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0"]
+
+[project.scripts]
+pricelab = "pricelab.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["pricelab"]
+
+[tool.hatch.metadata]
+# The evalkit dependency is a direct git reference by design: the price table
+# PriceLab bills against is the same one EvalKit's cost scoreboard uses.
+allow-direct-references = true

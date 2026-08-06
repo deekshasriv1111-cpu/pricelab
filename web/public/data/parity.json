@@ -1,0 +1,152 @@
+{
+  "note": "Python is the source of truth; web/lib/economics.ts must match.",
+  "cases": [
+    {
+      "name": "chatbot-4o-cached",
+      "workload": {
+        "monthly_requests": 500000,
+        "input_tokens": 1800,
+        "output_tokens": 350,
+        "model_mix": {
+          "gpt-4o": 1.0
+        },
+        "cacheable_share": 0.55,
+        "cache_hit_rate": 0.8,
+        "retry_rate": 0.02,
+        "routing": "quality_bar",
+        "fixed_monthly_usd": 600,
+        "price_multiplier": 1.0
+      },
+      "price_per_request_usd": 0.0214506,
+      "expected": {
+        "cost_per_request_usd": 0.0071502,
+        "variable_monthly_usd": 3575.1,
+        "total_monthly_usd": 4175.1,
+        "monthly_revenue_usd": 10725.3,
+        "gross_profit_usd": 6550.199999999999,
+        "gross_margin": 0.6107241755475371,
+        "contribution_margin": 0.6666666666666666,
+        "break_even_reachable": true,
+        "break_even_monthly_requests": 41956.868339347144
+      }
+    },
+    {
+      "name": "rag-sonnet-always-best",
+      "workload": {
+        "monthly_requests": 12000,
+        "input_tokens": 6500,
+        "output_tokens": 500,
+        "model_mix": {
+          "claude-sonnet-5": 1.0
+        },
+        "cacheable_share": 0.25,
+        "cache_hit_rate": 0.3,
+        "retry_rate": 0.03,
+        "routing": "always_best",
+        "fixed_monthly_usd": 900,
+        "price_multiplier": 1.0
+      },
+      "price_per_request_usd": 0.08199894,
+      "expected": {
+        "cost_per_request_usd": 0.027332981250000003,
+        "variable_monthly_usd": 327.99577500000004,
+        "total_monthly_usd": 1227.995775,
+        "monthly_revenue_usd": 983.98728,
+        "gross_profit_usd": -244.00849500000004,
+        "gross_margin": -0.24797931839118897,
+        "contribution_margin": 0.6666666514225671,
+        "break_even_reachable": true,
+        "break_even_monthly_requests": 16463.62783310738
+      }
+    },
+    {
+      "name": "grader-mixed-routed",
+      "workload": {
+        "monthly_requests": 100000,
+        "input_tokens": 3200,
+        "output_tokens": 700,
+        "model_mix": {
+          "claude-haiku-4-5": 0.85,
+          "claude-sonnet-5": 0.15
+        },
+        "cacheable_share": 0.35,
+        "cache_hit_rate": 0.85,
+        "retry_rate": 0.05,
+        "routing": "quality_bar",
+        "fixed_monthly_usd": 2500,
+        "price_multiplier": 1.0
+      },
+      "price_per_request_usd": 0.02409989,
+      "expected": {
+        "cost_per_request_usd": 0.008033298,
+        "variable_monthly_usd": 803.3298,
+        "total_monthly_usd": 3303.3298,
+        "monthly_revenue_usd": 2409.989,
+        "gross_profit_usd": -893.3408,
+        "gross_margin": -0.3706825217874438,
+        "contribution_margin": 0.6666666113413796,
+        "break_even_reachable": true,
+        "break_even_monthly_requests": 155602.3828824433
+      }
+    },
+    {
+      "name": "grader-mix-forced-to-best",
+      "workload": {
+        "monthly_requests": 100000,
+        "input_tokens": 3200,
+        "output_tokens": 700,
+        "model_mix": {
+          "claude-haiku-4-5": 0.85,
+          "claude-sonnet-5": 0.15
+        },
+        "cacheable_share": 0.35,
+        "cache_hit_rate": 0.85,
+        "retry_rate": 0.05,
+        "routing": "always_best",
+        "fixed_monthly_usd": 2500,
+        "price_multiplier": 1.0
+      },
+      "price_per_request_usd": 0.05561514,
+      "expected": {
+        "cost_per_request_usd": 0.01853838,
+        "variable_monthly_usd": 1853.838,
+        "total_monthly_usd": 4353.838,
+        "monthly_revenue_usd": 5561.514,
+        "gross_profit_usd": 1207.6760000000004,
+        "gross_margin": 0.21714878358662773,
+        "contribution_margin": 0.6666666666666667,
+        "break_even_reachable": true,
+        "break_even_monthly_requests": 67427.68246200585
+      }
+    },
+    {
+      "name": "no-cache-no-retry-mini",
+      "workload": {
+        "monthly_requests": 10000,
+        "input_tokens": 900,
+        "output_tokens": 60,
+        "model_mix": {
+          "gpt-4o-mini": 1.0
+        },
+        "cacheable_share": 0.7,
+        "cache_hit_rate": 0.0,
+        "retry_rate": 0.0,
+        "routing": "quality_bar",
+        "fixed_monthly_usd": 0.0,
+        "price_multiplier": 1.0
+      },
+      "price_per_request_usd": 0.000513,
+      "expected": {
+        "cost_per_request_usd": 0.000171,
+        "variable_monthly_usd": 1.7100000000000002,
+        "total_monthly_usd": 1.7100000000000002,
+        "monthly_revenue_usd": 5.13,
+        "gross_profit_usd": 3.42,
+        "gross_margin": 0.6666666666666666,
+        "contribution_margin": 0.6666666666666666,
+        "break_even_reachable": true,
+        "break_even_monthly_requests": 0.0
+      }
+    }
+  ]
+}

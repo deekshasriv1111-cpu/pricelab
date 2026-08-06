@@ -1,0 +1,48 @@
+# The economics engine exists twice — Python and TypeScript — so CI's real job
+# is proving they still agree. A calculator that quotes different numbers on the
+# site than at the CLI is worse than no calculator.
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install (pulls evalkit from GitHub)
+        run: pip install -e ".[dev]"
+      - name: Unit tests
+        run: pytest tests/ -q
+      - name: CLI end to end
+        run: |
+          pricelab archetypes
+          pricelab simulate study-chatbot-freemium
+          pricelab sweep batch-grading-100k
+          pricelab sensitivity internal-rag-200
+          pricelab compare essay-feedback-5k
+          pricelab export --out /tmp/bundle.json --parity-out /tmp/parity.json
+      - name: Exported fixtures are current
+        # A stale parity fixture would let the two engines drift silently.
+        run: |
+          pricelab export
+          git diff --exit-code web/public/data/
+
+  web-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build simulator
+        working-directory: web
+        run: |
+          npm ci
+          npm run parity
+          npm run build

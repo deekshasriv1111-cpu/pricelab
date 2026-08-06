@@ -1,0 +1,75 @@
+# Feature archetypes: the token shape of four common LLM features.
+#
+# These are MODELLED estimates, not measurements from a production system. Each
+# carries the reasoning behind its numbers so you can argue with it — and you
+# should, because your prompt is not my prompt. Measure your own traffic and
+# replace these; the tool is only as honest as the profile you feed it.
+#
+# Fields:
+#   input_tokens / output_tokens  per request, averages not medians (cost is a
+#                                 sum, so the mean is the right statistic here)
+#   cacheable_share               fraction of the input that repeats verbatim
+#                                 across requests and is therefore cacheable
+#   retry_rate                    fraction of requests needing one extra call
+#   requests_per_user_month       usage intensity, used for seat pricing
+
+archetypes:
+  - id: chatbot
+    name: Support chatbot
+    input_tokens: 1800
+    output_tokens: 350
+    cacheable_share: 0.55
+    retry_rate: 0.02
+    requests_per_user_month: 40
+    assumption: >
+      A support assistant carrying a ~700-token system prompt and policy block,
+      ~300 tokens of product context, and a rolling window of roughly three
+      prior turns. The system prompt and policy are byte-identical every call,
+      which is where the 55% cacheable share comes from; the conversation
+      history is not, because it grows. Answers run 2-3 short paragraphs.
+      Retries are rare because there is no output schema to violate.
+
+  - id: doc_grader
+    name: Document grader
+    input_tokens: 3200
+    output_tokens: 700
+    cacheable_share: 0.35
+    retry_rate: 0.05
+    requests_per_user_month: 120
+    assumption: >
+      An essay or document scored against a rubric: ~1,100 tokens of rubric and
+      few-shot exemplars (stable, cacheable) plus a ~2,100-token submission
+      (never cacheable). Output is structured feedback plus per-criterion
+      scores. The 5% retry rate is the JSON-schema failure rate this class of
+      task shows in practice — a malformed score block has to be re-asked, and
+      that retry costs a full second call, not a partial one.
+
+  - id: rag_assistant
+    name: RAG assistant
+    input_tokens: 6500
+    output_tokens: 500
+    cacheable_share: 0.25
+    retry_rate: 0.03
+    requests_per_user_month: 60
+    assumption: >
+      Eight retrieved chunks of ~600 tokens each stuffed into a ~1,600-token
+      instruction and citation-format preamble. Retrieval is the whole cost
+      story: only the preamble caches, so the cacheable share is low and the
+      input is large. This is the archetype where cache-rate optimism does the
+      least good and context-window discipline does the most.
+
+  - id: batch_classifier
+    name: Batch classifier
+    input_tokens: 900
+    output_tokens: 60
+    cacheable_share: 0.70
+    retry_rate: 0.01
+    requests_per_user_month: 2000
+    assumption: >
+      A long taxonomy or label definition (~630 tokens, identical every call)
+      plus a short item to classify. Output is a label and a confidence, so it
+      is tiny. High cacheable share and low output make this the cheapest
+      archetype per request by an order of magnitude — and the one where volume
+      is high enough that the per-request number still adds up to real money.
+      Note: batch APIs typically discount this further; PriceLab prices the
+      standard tier, so treat these figures as an upper bound.

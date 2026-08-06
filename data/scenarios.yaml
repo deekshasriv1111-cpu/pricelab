@@ -1,0 +1,150 @@
+# Worked scenarios. Each is a real pricing question with its assumptions written
+# down, so the tool ships with analysis rather than an empty calculator.
+#
+# Every number below is an ASSUMPTION, not a measurement. Volumes and usage
+# intensities are the kind of figures a PM would bring to a first pricing
+# conversation; token profiles come from data/archetypes.yaml; prices come from
+# the provider list prices dated in pricelab/pricing.py. Two of these four
+# scenarios lose money at their stated price. That is the point.
+
+scenarios:
+  - id: essay-feedback-5k
+    name: Essay feedback tool, 5,000 students
+    archetype: doc_grader
+    monthly_requests: 60000
+    model_mix:
+      claude-haiku-4-5: 0.7
+      claude-sonnet-5: 0.3
+    cache_hit_rate: 0.7
+    routing: quality_bar
+    fixed_monthly_usd: 1500
+    fixed_cost_note: >
+      Application hosting, submission storage, and a part-time on-call rotation.
+      Does not include the engineers who build it.
+    plan:
+      kind: per_seat
+      price_per_seat_month_usd: 4.0
+      requests_per_seat_month: 12
+    requests_per_customer_month: 12
+    cac_usd: 45
+    question: >
+      A school district pays per student per month. Does a $4 seat cover a
+      student who submits twelve drafts a month for rubric feedback?
+    assumptions:
+      - 5,000 students averaging 12 submissions a month (60,000 requests).
+      - >
+        Routing sends the 70% of submissions that are routine drafts to Haiku
+        and reserves Sonnet for final submissions — the quality-bar policy
+        EvalKit's router produces, not a guess.
+      - >
+        70% cache hit rate on the rubric and exemplars, which are identical for
+        every student in a cohort. This is the archetype where caching works.
+      - CAC of $45 per student is a district sales motion amortised per seat.
+
+  - id: internal-rag-200
+    name: Internal RAG assistant, 200 employees
+    archetype: rag_assistant
+    monthly_requests: 12000
+    model_mix:
+      claude-sonnet-5: 1.0
+    cache_hit_rate: 0.3
+    routing: always_best
+    fixed_monthly_usd: 900
+    fixed_cost_note: >
+      Managed vector database, nightly ingestion pipeline, and tracing. Real
+      money that has nothing to do with tokens, and the reason this scenario
+      has a break-even point at all.
+    plan:
+      kind: per_seat
+      price_per_seat_month_usd: 6.0
+      requests_per_seat_month: 60
+    requests_per_customer_month: 60
+    cac_usd: 0
+    question: >
+      IT charges departments $6 per employee per month for the internal
+      assistant. Does the chargeback cover the assistant?
+    assumptions:
+      - 200 employees averaging 60 questions a month (12,000 requests).
+      - >
+        Everything goes to Sonnet because nobody set up routing — the honest
+        default for an internal tool with no cost owner. This is the
+        always-best baseline, and it is what most internal assistants actually do.
+      - >
+        Only 30% cache hits: eight retrieved chunks change every question, so
+        only the instruction preamble is cacheable.
+      - >
+        Chargeback is set at $6 by analogy with other internal SaaS seats,
+        which is exactly the mistake — a seat price copied from a tool whose
+        cost does not scale with usage.
+
+  - id: batch-grading-100k
+    name: Batch grading, 100,000 essays a term
+    archetype: doc_grader
+    monthly_requests: 100000
+    model_mix:
+      claude-haiku-4-5: 0.85
+      claude-sonnet-5: 0.15
+    cache_hit_rate: 0.85
+    routing: quality_bar
+    fixed_monthly_usd: 2500
+    fixed_cost_note: >
+      Batch orchestration, retry queue, results warehouse, and the human
+      moderation sampling that makes the output defensible.
+    plan:
+      kind: per_request
+      price_per_request_usd: 0.05
+    requests_per_customer_month: 100000
+    cac_usd: 30000
+    question: >
+      An exam board pays 5 cents an essay for first-pass marking. At 100,000
+      essays in a marking window, does that work?
+    assumptions:
+      - >
+        The whole term's marking lands in one window, so monthly volume equals
+        term volume. Cost is the same either way; cash flow is not.
+      - >
+        85% cache hit rate — a single rubric across the entire cohort is the
+        best-case caching scenario that exists in this product category.
+      - >
+        Only 15% of scripts escalate to Sonnet (borderline grades and flagged
+        anomalies). Raising that escalation rate is the main margin risk.
+      - >
+        5 cents an essay is benchmarked against human first-pass marking at
+        roughly $2 to $4 a script, so the buyer's alternative is 40x dearer.
+
+  - id: study-chatbot-freemium
+    name: Study chatbot, freemium at 12,500 users
+    archetype: chatbot
+    monthly_requests: 500000
+    model_mix:
+      gpt-4o: 1.0
+    cache_hit_rate: 0.8
+    routing: always_best
+    fixed_monthly_usd: 600
+    fixed_cost_note: Hosting, auth, and analytics for a consumer app.
+    plan:
+      kind: freemium
+      free_requests_per_user_month: 40
+      requests_per_user_month: 40
+      paid_price_per_user_month_usd: 9.0
+      conversion_rate: 0.03
+    requests_per_customer_month: 40
+    cac_usd: 12
+    question: >
+      A consumer study assistant on a 3% conversion rate and a $9 subscription.
+      Does the free tier bankrupt it?
+    assumptions:
+      - >
+        12,500 monthly active users at 40 messages each. Free and paid users
+        are assumed to use it identically, which is generous to the model —
+        paid users typically use more.
+      - >
+        Every message goes to GPT-4o because the team shipped with the best
+        model and never revisited it. This is the single most common and most
+        expensive default in consumer AI.
+      - >
+        80% cache hit rate on the system prompt and policy block, which is
+        achievable and already assumed here — the cache is not the problem.
+      - >
+        3% conversion is a healthy consumer rate. The scenario does not fail
+        because conversion is bad.
